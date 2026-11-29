@@ -1,6 +1,6 @@
 #!/bin/sh
 # 고객 페이지를 올리기 전 자동 검사 (2026-11-29 작업실 47번)
-#   · 올리는 커밋에 고객 페이지(as · consulting · brand · reviews · verify)가 바뀌었으면 그 쪽만 폰 폭 360·390·412로 검사
+#   · 올리는 커밋에 고객 페이지(as · consulting · brand · reviews · verify · main 후기)가 바뀌었으면 그 쪽만 폰 폭 360·390·412로 검사
 #   · 공용 기준(brand/css/mamoru-page-standard.css)이나 검사 도구가 바뀌었으면 전부 검사
 #   · 실패가 하나라도 있으면 올라가지 않는다. 기준: projects/brand/css/mamoru-page-standard.css
 #   · 새 PC 에서는 한 번만:  git config core.hooksPath .githooks
@@ -14,7 +14,7 @@ while read local_ref local_sha remote_ref remote_sha; do
 $(git log --name-only --pretty=format: $RANGE 2>/dev/null)"
 done
 
-FILES=$(printf '%s\n' "$CHANGED" | grep -E '^(projects/(as|consulting|brand|reviews|verify)/|scripts/check-page/)' | sort -u)
+FILES=$(printf '%s\n' "$CHANGED" | grep -E '^(projects/(as|consulting|brand|reviews|verify|main)/|scripts/check-page/)' | sort -u)
 [ -z "$FILES" ] && exit 0
 
 if printf '%s\n' "$FILES" | grep -qE '^(projects/brand/css/|scripts/check-page/)'; then

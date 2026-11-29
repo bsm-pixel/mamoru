@@ -1,13 +1,19 @@
 {
   "_설명": "고객 페이지 자동 검사 대상. include 폴더의 page_*.html(+ verify/index.html)은 새로 생기면 자동으로 검사된다. exclude = 아직 46번 기준을 적용하지 않은 옛 쪽(기준을 맞추면 여기서 지운다). 2026-11-29 작업실 47번",
   "root": "projects",
-  "widths": [360, 390, 412],
+  "widths": [
+    360,
+    390,
+    412
+  ],
   "include": [
     "as/page_*.html",
     "consulting/page_*.html",
     "brand/page_*.html",
     "reviews/page_*.html",
-    "verify/index.html"
+    "verify/index.html",
+    "main/iframe_main_reviews.html",
+    "reviews/ImwebWidgetCode_product_reviews.html"
   ],
   "exclude": [
     "as/page_as_guide.html",
@@ -21,12 +27,38 @@
     "consulting/page_suggest.html"
   ],
   "pages": {
-    "as/page_guide.html": { "tabs": ".as-tab" },
-    "consulting/page_guide.html": { "tabs": ".consult-tab" },
-    "reviews/page_review_event.html": { "tabs": ".re-tab" },
-    "reviews/page_reviews.html": { "tabs": ".mm-rv-tab" },
-    "as/page_as_report.html": { "query": "?uid=AS-TEST-0001", "fixture": "report" },
-    "reviews/page_review.html": { "query": "?uid=TEST-UID-0001&type=repair&name=%EC%8B%9C%ED%97%98", "fixture": "review" },
-    "verify/index.html": { "url": "verify/?t=TESTTOKEN0001", "fixture": "verify" }
+    "as/page_guide.html": {
+      "tabs": ".as-tab"
+    },
+    "consulting/page_guide.html": {
+      "tabs": ".consult-tab"
+    },
+    "reviews/page_review_event.html": {
+      "tabs": ".re-tab"
+    },
+    "reviews/page_reviews.html": {
+      "tabs": ".mm-rv-tab"
+    },
+    "as/page_as_report.html": {
+      "query": "?uid=AS-TEST-0001",
+      "fixture": "report"
+    },
+    "reviews/page_review.html": {
+      "query": "?uid=TEST-UID-0001&type=repair&name=%EC%8B%9C%ED%97%98",
+      "fixture": "review"
+    },
+    "verify/index.html": {
+      "url": "verify/?t=TESTTOKEN0001",
+      "fixture": "verify"
+    },
+    "main/iframe_main_reviews.html": {
+      "tabs": ".mm-reviews__tab"
+    },
+    "reviews/ImwebWidgetCode_product_reviews.html": {
+      "fragment": true,
+      "url": "reviews/ImwebWidgetCode_product_reviews.html?idx=62",
+      "tabs": ".mm-prv__filter-btn",
+      "_설명": "아임웹 상품 상세에 붙여 넣는 조각 — 후기 있는 상품 62번으로 띄워 잰다(공개 후기, 읽기만)"
+    }
   }
 }

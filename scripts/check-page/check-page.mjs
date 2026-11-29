@@ -149,7 +149,8 @@ function audit(pageLevel) {
 
   // 2) og:image · 3) 금칙어 — 쪽 단위라 탭마다 반복하지 않는다
   if (pageLevel) {
-    if (!document.querySelector('meta[property="og:image"][content]')) add('대표 이미지 없음', 'head', 'og:image 없음', 'og:image');
+    // 아임웹에 붙여 넣는 조각(fragment)은 그 페이지의 머리를 쓰므로 og:image 검사 안 함
+    if (!window.__mpFragment && !document.querySelector('meta[property="og:image"][content]')) add('대표 이미지 없음', 'head', 'og:image 없음', 'og:image');
     const html = document.documentElement.innerHTML.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ');
     for (const w of ['할인', '특가']) if (html.includes(w)) add('금칙어', 'body', w, '사실만 적는 문장');
   }
@@ -223,7 +224,11 @@ function audit(pageLevel) {
         if (r.left > 0.5 && r.left < 19.5) add('왼쪽 여백 20 미만', el, `${Math.round(r.left)}px`, '20px');
         if (r.right > W - 19.5 && r.right <= W + 1) add('오른쪽 여백 20 미만', el, `${Math.round(W - r.right)}px`, '20px');
         // 줄 첫머리 요소(왼쪽에 같은 줄 형제가 없음)의 시작선은 20(본문) · 64(번호 옆 글) · 0(끝까지 사진)
-        const firstInRow = r.left < W / 2 && ![...(el.parentElement ? el.parentElement.children : [])].some((sib) => sib !== el && visible(sib) && (() => { const q = sib.getBoundingClientRect(); return q.right <= r.left + 1 && q.bottom > r.top + 2 && q.top < r.bottom - 2; })());
+        // 같은 줄 왼쪽에 다른 칸이 있으면 줄 첫머리가 아니다 — 부모만이 아니라 가까운 격자·가로줄(grid/flex, 4단계 위까지)의 다른 칸도 본다
+        const leftNeighbor = (node) => [...(node.parentElement ? node.parentElement.children : [])].some((sib) => sib !== node && visible(sib) && (() => { const q = sib.getBoundingClientRect(); return q.right <= r.left + 1 && q.bottom > r.top + 2 && q.top < r.bottom - 2; })());
+        let hasLeft = leftNeighbor(el);
+        for (let n = el, i = 0; !hasLeft && n.parentElement && i < 4; n = n.parentElement, i++) { const d = cs(n.parentElement).display; if (/grid|flex/.test(d) && leftNeighbor(n)) hasLeft = true; }
+        const firstInRow = r.left < W / 2 && !hasLeft;
         if (firstInRow && s.textAlign !== 'center' && !near(r.left, START) && el.matches('p, h1, h2, h3, h4, h5, h6, li, img, table, figure, blockquote')) add('시작선이 20·64 아님', el, `${Math.round(r.left)}px`, '20 · 64px');
       }
     }
@@ -287,8 +292,10 @@ async function main() {
       const cfg = (CONFIG.pages || {})[rel] || {};
       for (const W of CONFIG.widths) {
         const page = await browser.newPage();
-        await page.setViewport({ width: W, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+        // 조각(fragment)은 viewport 머리말이 없어(아임웹 페이지 것을 씀) 모바일 흉내를 내면 폭이 980으로 잡힌다 → 폭을 그대로 쓴다
+        await page.setViewport({ width: W, height: 800, deviceScaleFactor: 1, isMobile: !cfg.fragment, hasTouch: true });
         page.on('dialog', (d) => d.dismiss().catch(() => {}));
+        if (cfg.fragment) await page.evaluateOnNewDocument(() => { window.__mpFragment = true; });
         if (cfg.fixture) {
           const fx = FIXTURES[cfg.fixture];
           await page.setRequestInterception(true);
