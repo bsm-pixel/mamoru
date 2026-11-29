@@ -1,0 +1,92 @@
+/* MAMORU 고객 페이지 모바일 기준 — 숫자 기준 원본은 이 파일 한 곳 (2026-11-29 · 작업실 46·47번)
+ *
+ * 쓰는 법: 고객 페이지 <head>의 페이지 <style>보다 앞에
+ *   <link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
+ * 새 규칙에는 px·색 값을 직접 적지 말고 아래 변수(--mp-*)와 공용 색(--void 등)을 쓴다.
+ * 올리기 전 검사: node scripts/check-page/check-page.mjs (폭 360·390·412, 실패하면 올라가지 않음)
+ *
+ * 색 10색은 mamoru-tokens.css(원본 tokens.json)에서 온다 — 여기서 새 색을 만들지 않는다.
+ *   Void 글자 · Stone 보조 글자/작은 한글 · Warm Gray 18px 이상 흐린 글자/영문 라벨 · Mist 거대 번호/장식(글씨 금지)
+ */
+@import url("mamoru-tokens.css");
+
+:root {
+  /* 좌우 여백 — 본문 글·사진·표·상자의 왼쪽 시작선 */
+  --mp-side: 20px;
+  /* 글씨 (모바일) — 한글은 13px 미만 금지, 11px은 영문 라벨에만 */
+  --mp-fs-body: 15px;
+  --mp-fs-body-min: 14px;
+  --mp-fs-sub: 13px;
+  --mp-fs-label-en: 11px;
+  --mp-fs-tab: 13px;
+  --mp-fs-step-title: 17px;
+  --mp-lh-body: 1.7;
+  --mp-lh-title: 1.35;
+  /* 누르는 곳 최소 높이 */
+  --mp-tap: 44px;
+  --mp-tap-row: 48px;
+  /* 모서리 — 0 / 2 / 4 만 */
+  --mp-r-0: 0px;
+  --mp-r-1: 2px;
+  --mp-r-2: 4px;
+  /* 세로 간격 — 16 / 20 / 24 / 32 / 64 만 */
+  --mp-gap-16: 16px;
+  --mp-gap-20: 20px;
+  --mp-gap-24: 24px;
+  --mp-gap-32: 32px;
+  --mp-gap-64: 64px;
+  /* 큰 번호 칸 폭(순서 틀) → 글 시작선 = 20 + 44 = 64 */
+  --mp-num-col: 44px;
+  /* 숫자 틀 — 오른쪽 숫자 칸 폭(세로선 맞춤) */
+  --mp-num-cell: 132px;
+  /* 가는 선 */
+  --mp-hairline: 1px solid var(--sand);
+}
+
+/* ── 섹션 틀 7가지 (모든 고객 페이지 공통) ── */
+
+/* 1) 숫자가 주인공 — 비용 · 소요시간 · 히어로 숫자 · 후기 수 */
+.mp-num { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.02em; color: var(--void); }
+.mp-num__unit { font-family: var(--font-kr); font-weight: 600; font-size: 0.3em; margin-left: 4px; vertical-align: baseline; letter-spacing: 0; }
+.mp-num__cond { display: block; margin-top: 8px; font-family: var(--font-kr); font-size: var(--mp-fs-sub); font-weight: 400; line-height: 1.5; color: var(--stone); letter-spacing: 0; }
+.mp-num-pair { display: grid; grid-template-columns: 1fr 1fr; }
+.mp-num-pair > * + * { border-left: var(--mp-hairline); padding-left: var(--mp-gap-20); }
+/* 줄마다 [이름·기준 | 숫자] — 숫자는 폭이 같은 칸 안에서 왼쪽 정렬(세로선 맞춤) */
+.mp-num-rows { list-style: none; margin: 0; padding: 0; }
+.mp-num-row { display: grid; grid-template-columns: 1fr var(--mp-num-cell); align-items: center; column-gap: var(--mp-gap-16); padding: var(--mp-gap-20) 0; border-top: var(--mp-hairline); }
+.mp-num-row:last-child { border-bottom: var(--mp-hairline); }
+.mp-num-row__name { font-family: var(--font-kr); font-size: var(--mp-fs-step-title); font-weight: 600; line-height: var(--mp-lh-title); color: var(--void); }
+.mp-num-row__basis { display: block; margin-top: 4px; font-family: var(--font-kr); font-size: var(--mp-fs-sub); font-weight: 400; line-height: 1.5; color: var(--stone); }
+.mp-num-row__value { justify-self: start; white-space: nowrap; font-size: 40px; }
+
+/* 2) 순서가 주인공 — 진행방법 · 포장방법 · 상담 진행 */
+.mp-steps { list-style: none; margin: 0; padding: 0; }
+.mp-step { display: grid; grid-template-columns: var(--mp-num-col) 1fr; padding: var(--mp-gap-20) 0; border-top: var(--mp-hairline); }
+.mp-step__no { font-family: var(--font-display); font-weight: 300; font-size: 28px; line-height: 1; color: var(--mist); font-variant-numeric: tabular-nums; }
+.mp-step__title { font-family: var(--font-kr); font-size: var(--mp-fs-step-title); font-weight: 600; line-height: var(--mp-lh-title); color: var(--void); }
+.mp-step__desc { margin-top: 8px; font-family: var(--font-kr); font-size: var(--mp-fs-body); line-height: var(--mp-lh-body); color: var(--stone); }
+
+/* 3) 비교가 주인공 — 비교 대상은 작고 흐리게, 마모루 쪽은 크고 굵게(색으로 구분하지 않는다) */
+.mp-compare__other { color: var(--warm-gray); font-size: 18px; font-weight: 400; }
+.mp-compare__ours { color: var(--void); font-weight: 800; }
+
+/* 4) 문답 — 질문 15/600 Void · 답 15/400 Stone · 누르는 줄 48 이상 */
+.mp-qna__q { min-height: var(--mp-tap-row); font-family: var(--font-kr); font-size: var(--mp-fs-body); font-weight: 600; color: var(--void); }
+.mp-qna__a { font-family: var(--font-kr); font-size: var(--mp-fs-body); font-weight: 400; line-height: var(--mp-lh-body); color: var(--stone); }
+
+/* 5) 안내 · 주의 — 회색 상자 대신 왼쪽 검은 세로선 2px + 13px Stone */
+.mp-note { margin: 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--void); background: transparent; border-radius: 0; font-family: var(--font-kr); font-size: var(--mp-fs-sub); line-height: 1.6; color: var(--stone); }
+
+/* 6) 사진 · 영상 — 좌우 20, 또는 화면 끝까지(0) 두 가지뿐 */
+.mp-media { display: block; width: 100%; height: auto; }
+.mp-media--bleed { margin-left: calc(var(--mp-side) * -1); margin-right: calc(var(--mp-side) * -1); width: calc(100% + var(--mp-side) * 2); max-width: none; }
+.mp-media__cap { margin-top: 8px; font-family: var(--font-kr); font-size: var(--mp-fs-sub); line-height: 1.5; color: var(--stone); }
+
+/* 7) 세로 간격 — 섹션 사이 64 · 제목 아래 24 · 묶음 사이 32 · 항목 사이 16~20 */
+.mp-section { padding-left: var(--mp-side); padding-right: var(--mp-side); }
+.mp-section + .mp-section { margin-top: var(--mp-gap-64); }
+.mp-section__title { margin: 0 0 var(--mp-gap-24); line-height: var(--mp-lh-title); }
+.mp-group + .mp-group { margin-top: var(--mp-gap-32); }
+
+/* 누르는 곳 — 보이는 크기가 작아도 누르는 영역은 44 */
+.mp-tap { display: inline-flex; align-items: center; min-height: var(--mp-tap); }

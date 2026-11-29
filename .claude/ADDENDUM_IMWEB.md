@@ -80,6 +80,8 @@
 
 ## 5. 모바일 필수 CSS 규칙
 
+> 🚨 **2026-11-29부터 모바일 숫자 기준 원본 = `projects/brand/css/mamoru-page-standard.css`** (좌우 20 · 본문 15 · 한글 13 미만 금지 · 대비 4.5 · 누르는 곳 44 · 모서리 0/2/4 · 간격 16/20/24/32/64). 고객 페이지는 이 파일을 링크해 변수만 쓰고, 새 쪽은 `projects/brand/_page_start.html`에서 시작하며, **올리기 전 `node scripts/check-page/check-page.mjs` 실패 0**(`.githooks/pre-push`가 자동으로 막음). 아래 옛 규칙과 다르면 위 파일이 우선. 상세 `.claude/skills/imweb-page` 0절.
+
 ### 터치 하이라이트 제거 (필수)
 모든 고객 대면 페이지에 **반드시** 적용:
 ```css

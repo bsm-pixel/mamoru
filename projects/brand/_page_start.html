@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!--
+  새 고객 페이지 시작 파일 (2026-11-29 작업실 47번)
+  · 새 쪽은 빈 파일이 아니라 이 파일을 복사해서 만든다 → 폴더(as · consulting · brand · reviews · verify)에 page_이름.html 로 저장
+  · 숫자·색은 직접 적지 말고 ../brand/css/mamoru-page-standard.css 의 변수(--mp-*)와 공용 색(--void 등)을 쓴다
+  · 섹션은 7가지 틀 중 하나로: 숫자(.mp-num) · 순서(.mp-steps) · 비교(.mp-compare__*) · 문답(.mp-qna__*) · 안내(.mp-note) · 사진(.mp-media) · 간격(.mp-section)
+  · 올리기 전: node scripts/check-page/check-page.mjs 폴더/page_이름  → 실패 0이어야 올라간다
+  · 브랜드명 MAMORU 는 글자로 치지 말고 워드마크 SVG(projects/brand/img/mamoru-wordmark.svg)
+-->
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAMORU · 쪽 제목</title>
+  <meta name="description" content="한 줄 설명">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MAMORU · 쪽 제목">
+  <meta property="og:description" content="한 줄 설명">
+  <meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard-dynamic-subset.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;600;800&display=swap">
+  <link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
+  <style>
+    body { margin: 0; background: var(--cream); color: var(--void); font-family: var(--font-kr); font-size: var(--mp-fs-body); line-height: var(--mp-lh-body); }
+    h2 { font-size: 24px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="mp-section">
+      <h2 class="mp-section__title">섹션 제목</h2>
+      <p>본문 15px · 왼쪽 시작선 20.</p>
+      <p class="mp-note">안내 · 주의는 왼쪽 검은 선 + 13px.</p>
+    </section>
+
+    <section class="mp-section">
+      <h2 class="mp-section__title">숫자가 주인공</h2>
+      <ul class="mp-num-rows">
+        <li class="mp-num-row">
+          <div><span class="mp-num-row__name">방법 이름</span><span class="mp-num-row__basis">기준</span></div>
+          <div class="mp-num mp-num-row__value">2~3<span class="mp-num__unit">일</span></div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="mp-section">
+      <h2 class="mp-section__title">순서가 주인공</h2>
+      <ol class="mp-steps">
+        <li class="mp-step"><span class="mp-step__no">1</span><div><div class="mp-step__title">단계 제목</div><p class="mp-step__desc">설명 15px.</p></div></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>
