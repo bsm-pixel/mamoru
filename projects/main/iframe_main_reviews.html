@@ -19,6 +19,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- MAMORU: 한글 본문 서체 Pretendard (Google Fonts 미제공 → jsDelivr) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard-dynamic-subset.css">
+<link rel="stylesheet" href="../brand/css/mamoru-page-standard.css"><!-- 46번 기준 (2026-11-29) -->
+<meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
 <script>/* ⭐ 조기 높이 부트스트랩 — 파싱 중부터 높이 전송 → iframe 짤림 차단 */
 (function(){var ID='reviews',last=0;function gh(){var b=document.body;if(!b)return 0;var d=document.documentElement;return Math.max(b.scrollHeight||0,(d&&d.scrollHeight)||0,b.offsetHeight||0);}function s(){var h=Math.ceil(gh());if(h>last+1){last=h;try{window.parent.postMessage({type:'MAMORU_IFRAME_SIZE',id:ID,height:h},'*');}catch(_){}}}var t=setInterval(s,200);setTimeout(function(){clearInterval(t);},16000);document.addEventListener('DOMContentLoaded',s);})();</script>
 <style>
@@ -274,6 +276,22 @@ img { display: block; max-width: 100%; }
 .mm-reviews__more{ display:table !important; margin:28px auto 0 !important; padding:0 0 2px !important; border-bottom:1px solid #1A1A1A; color:#1A1A1A !important; font-weight:700 !important; position:relative; }
 .mm-reviews__more::before{ content:''; position:absolute; inset:-10px -8px; } /* 2026-11-09 누르는 영역 44px (보이는 모양 그대로) */
 @media (min-width:1024px){ .mm-review-card__text{ font-size:15px !important; line-height:1.7 !important; } } /* 2026-11-09 PC 본문 13→15px (가이드 PC 본문) */
+/* ═══ 모바일 기준 (작업실 46번 후속 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만
+   후기 공통 블록(3파일 동일)은 그대로 두고 폰 폭만 덮는다. 같은 덮개를 page_reviews · ImwebWidgetCode_product_reviews 에도 둔다 */
+@media (max-width: 767px) {
+  .mm-section-kicker{ color:var(--stone) !important; }
+  .mm-reviews__tab, .mm-tab-count{ color:var(--stone) !important; }
+  .mm-reviews__tab--active, .mm-reviews__tab--active .mm-tab-count{ color:var(--void) !important; }
+  .mm-review-card__meta, .mm-review-card__source{ font-size:var(--mp-fs-sub) !important; letter-spacing:0 !important; color:var(--stone) !important; }
+  .mm-hon{ font-size:var(--mp-fs-sub); color:var(--stone) !important; }
+  .mm-review-card__date{ font-size:var(--mp-fs-sub) !important; letter-spacing:0 !important; color:var(--stone) !important; }
+  .mm-rv-tag, .mm-rv-sheet__tag, .mm-rv-chip, .mm-rv-sheet__chip, .mm-review-card__subtype, .mm-rv-best__chip{ font-size:var(--mp-fs-sub) !important; }
+  .mm-reviews__more{ display:flex !important; align-items:center; justify-content:center; width:max-content; min-height:var(--mp-tap); padding:0 !important; border-bottom:0 !important; text-decoration:underline; text-underline-offset:4px; }
+  .mm-reviews__more::before{ content:none; }
+  /* 카드 태그 줄(그리는 코드 속 글씨 크기) — 폰 폭에서만 13px · +N 은 Stone */
+  .mm-review-card [style*="flex-wrap:nowrap"] > span{ font-size:var(--mp-fs-sub) !important; }
+  .mm-review-card [style*="flex-wrap:nowrap"] > span:last-child:not(:first-child){ color:var(--stone) !important; }
+}
 </style>
 </head>
 <body>

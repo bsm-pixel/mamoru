@@ -942,7 +942,31 @@ img { display: block; max-width: 100%; }
 .mm-prv__sort-select{ border-bottom-color:#1A1A1A !important; font-weight:700 !important; }
 .mm-prv__zero-icon{ color:#D4D0CB !important; }
 .mm-prv__zero-title{ font-weight:900 !important; letter-spacing:-.02em !important; }
-@media (max-width:767px){ .mm-prv__grid{ scroll-padding-left:24px; } } /* 첫 카드가 화면 끝에 붙던 것(스냅이 왼쪽 여백을 무시) → 여백 유지 */
+@media (max-width:767px){ .mm-prv__grid{ scroll-padding-left:24px; } }
+/* ═══ 모바일 기준 (작업실 46번 후속 · 2026-11-29) — 아임웹 상품 화면에 붙는 조각이라 공용 기준 파일(mamoru-page-standard.css)을 불러오지 않고
+   같은 숫자를 직접 적는다: 한글 13px 이상 · 작은 글씨 Stone #4A4A4A(대비 4.5↑) · 누르는 곳 44. PC(768 이상) 무변경. 메인 · 전체보기 후기와 같은 덮개 */
+@media (max-width:767px){
+  .mm-prv__title{ font-size:13px !important; color:#4A4A4A !important; }
+  .mm-prv__count{ font-size:13px !important; color:#4A4A4A !important; }
+  .mm-prv__dist-star{ color:#4A4A4A !important; }
+  .mm-prv__dist-count{ font-size:13px !important; color:#4A4A4A !important; }
+  .mm-prv__gallery-title{ color:#4A4A4A !important; }
+  .mm-prv__gallery-count{ font-size:13px !important; color:#4A4A4A !important; }
+  .mm-prv__filter-btn{ color:#4A4A4A !important; }
+  .mm-prv__filter-btn.active{ color:#1A1A1A !important; }
+  .mm-prv__sort > span{ font-size:13px !important; color:#4A4A4A !important; }
+  .mm-prv__sort-select{ min-height:44px; }
+  .mm-prv__card-meta{ font-size:13px !important; letter-spacing:0 !important; color:#4A4A4A !important; }
+  .mm-hon{ color:#4A4A4A !important; }
+  .mm-prv__tag{ font-size:13px !important; }
+  .mm-prv__tag--more{ color:#4A4A4A !important; opacity:1 !important; }
+  .mm-tab{ color:#4A4A4A !important; }
+  .mm-tab.active{ color:#1A1A1A !important; }
+  .mm-prv__card-date{ font-size:13px !important; letter-spacing:0 !important; color:#4A4A4A !important; }
+  .mm-prv__chip{ font-size:13px !important; }
+  .mm-prv__empty{ color:#4A4A4A !important; }
+  .mm-lb__cap-chip, .mm-lb__cap-date{ font-size:13px; }
+} /* 첫 카드가 화면 끝에 붙던 것(스냅이 왼쪽 여백을 무시) → 여백 유지 */
 </style>
 
 <!-- 자체 sticky 탭바 (모바일 전용) — JS가 상세정보 직전으로 DOM 이동 (Phase 2-C) -->
