@@ -99,7 +99,7 @@ function audit(pageLevel) {
   const W = window.innerWidth;
   const out = [];
   const SCALE = [16, 20, 24, 32, 64];
-  const START = [0, 20, 64];
+  const START = [0, 20, 36, 64]; // 0 끝까지 사진 · 20 본문 · 36 안내 틀(.mp-note 선 2 + 안쪽 14) · 64 번호 옆 글
   const desc = (el) => {
     let s = el.tagName.toLowerCase();
     if (el.id) s += '#' + el.id;
@@ -247,11 +247,13 @@ function audit(pageLevel) {
     const stacked = rs.filter((x, i) => i === 0 || x.r.top > rs[i - 1].r.top + 2);
     if (stacked.length < 2) continue;
     const lefts = stacked.map((x) => Math.round(x.r.left));
-    if (Math.max(...lefts) - Math.min(...lefts) > 2) { add('같은 줄끼리 시작선 다름', stacked[lefts.indexOf(Math.max(...lefts))].e, lefts.join(' / ') + 'px', '같은 값'); seen.add(k2 + els[0].getBoundingClientRect().top); }
-    // 같은 부모의 형제끼리 간격
+    // 위아래로 겹쳐 놓인(같은 열) 것끼리만 비교 — 옆에 나란히 선 다른 열(2열 카드 등)은 시작선이 다른 게 정상
+    const misaligned = stacked.some((a, i) => stacked.some((b, j) => j > i && Math.abs(a.r.left - b.r.left) > 2 && a.r.left < b.r.right && b.r.left < a.r.right));
+    if (misaligned) { add('같은 줄끼리 시작선 다름', stacked[lefts.indexOf(Math.max(...lefts))].e, lefts.join(' / ') + 'px', '같은 값'); seen.add(k2 + els[0].getBoundingClientRect().top); }
+    // 간격 — 바로 붙어 있는 같은 종류 형제끼리만(사이에 다른 요소가 끼면 재지 않음)
     const sameParent = stacked.every((x) => x.e.parentElement === stacked[0].e.parentElement);
     if (sameParent && stacked.length >= 2) {
-      const gaps = []; for (let i = 1; i < stacked.length; i++) gaps.push(Math.round(stacked[i].r.top - stacked[i - 1].r.bottom));
+      const gaps = []; for (let i = 1; i < stacked.length; i++) { const prev = stacked[i].e.previousElementSibling; if (prev === stacked[i - 1].e) gaps.push(Math.round(stacked[i].r.top - stacked[i - 1].r.bottom)); }
       const pos = gaps.filter((g) => g > 0);
       if (pos.length >= 2 && Math.max(...pos) - Math.min(...pos) > 2) add('같은 줄끼리 간격 다름', stacked[0].e, pos.join(' / ') + 'px', '같은 값');
       for (const g of pos) if (g >= 14 && !near(g, SCALE)) { add('간격이 16·20·24·32·64 밖', stacked[0].e, `${g}px`, SCALE.join(' · ')); break; }
@@ -261,14 +263,15 @@ function audit(pageLevel) {
 }
 
 async function settle(page) {
-  // 스크롤로 나타나는 요소를 다 깨우고, 움직임을 멈춘다
+  // 움직임을 먼저 멈춘 뒤(나타나기 효과가 바로 끝나게) 스크롤로 나타나는 요소를 다 깨운다
+  await page.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;animation-timeline:auto!important}' });
   await page.evaluate(async () => {
     const H = () => document.documentElement.scrollHeight;
-    for (let y = 0; y < H(); y += Math.round(window.innerHeight * 0.7)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
+    for (let y = 0; y < H(); y += Math.round(window.innerHeight * 0.5)) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); }
+    window.scrollTo(0, H()); await new Promise((r) => setTimeout(r, 200));
     window.scrollTo(0, 0);
   });
-  await page.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;animation-timeline:auto!important}' });
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 600));
 }
 
 async function main() {
@@ -295,7 +298,8 @@ async function main() {
           });
         }
         try {
-          await page.goto(base + rel + (cfg.query || ''), { waitUntil: 'networkidle2', timeout: 45000 });
+          // url: 실제 운영 주소 형태가 파일 이름과 다를 때(예: verify/?t=…)
+          await page.goto(base + (cfg.url || rel + (cfg.query || '')), { waitUntil: 'networkidle2', timeout: 45000 });
         } catch (e) { results.push({ page: rel, tab: '-', width: W, rule: '열리지 않음', el: '-', now: e.message.slice(0, 80), want: '열림' }); await page.close(); continue; }
         await new Promise((r) => setTimeout(r, 1200));
         const tabCount = cfg.tabs ? await page.$$eval(cfg.tabs, (els) => els.length) : 0;

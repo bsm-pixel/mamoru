@@ -27,6 +27,6 @@
     "reviews/page_reviews.html": { "tabs": ".mm-rv-tab" },
     "as/page_as_report.html": { "query": "?uid=AS-TEST-0001", "fixture": "report" },
     "reviews/page_review.html": { "query": "?uid=TEST-UID-0001&type=repair&name=%EC%8B%9C%ED%97%98", "fixture": "review" },
-    "verify/index.html": { "query": "?t=TESTTOKEN0001", "fixture": "verify" }
+    "verify/index.html": { "url": "verify/?t=TESTTOKEN0001", "fixture": "verify" }
   }
 }
