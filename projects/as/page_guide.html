@@ -9,6 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="MAMORU 복원수리 안내">
   <meta property="og:description" content="마모루 복원수리 안내 — 진행 방법, 소요 시간, 비용, 포장 방법을 안내합니다.">
+  <meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
 
   <!-- Brand Guide v1.0 — Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,6 +30,9 @@
    - URL 수정: [URL] 검색
    - 영상 수정: [VIDEO] 검색
   ========================================================= -->
+
+  <!-- 고객 페이지 모바일 기준 (작업실 46번) — 페이지 <style>보다 앞 -->
+  <link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
 
 <style>
 /* ══════════════════════════════════════════════════════════════
@@ -2161,6 +2165,123 @@ img[src=""], video[src=""] {
   .intro-ba-dot::before{ content:''; position:absolute; top:-18px; bottom:-18px; left:-4px; right:-4px; }
 }
 .b-tag{ font-size:11px; }
+
+/* ═══ 소요시간 — 접수 방법별 3줄 (작업실 46번 · 2026-11-29) — PC·모바일 공통. 틀은 mamoru-page-standard.css .mp-num-rows ═══ */
+.as-dur-rows{ max-width:560px; margin:var(--mp-gap-24) auto 0; text-align:left; }   /* PC: 위 제목(560 가운데 블록)과 같은 시작선 */
+.as-dur-rows .mp-num__unit{ font-size:var(--mp-fs-sub); }                         /* 0.3em(=12px)은 한글 13px 미만 → 13px */
+.as-dur-row-note{ grid-column:1 / -1; margin-top:var(--mp-gap-16); font-family:var(--font-kr); font-size:var(--mp-fs-sub); line-height:1.6; color:var(--stone); word-break:keep-all; text-wrap:pretty; }
+
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══ */
+@media (max-width: 767px) {
+  /* 공통 줄바꿈 — 한 글자 줄 방지 */
+  .mamoru-as-page p, .mamoru-as-page h2, .mamoru-as-page h3, .mamoru-as-page h4, .mamoru-as-page dd{ text-wrap:pretty; }
+
+  /* 히어로 — 작은 글씨 13px · Stone */
+  .b-tag small{ font-size:var(--mp-fs-sub); }
+  .b-hero__body .as-hero-label{ color:var(--stone); }
+  .b-spec dd{ font-size:var(--mp-fs-sub); color:var(--stone); }
+
+  /* 탭 — 글씨 13 · 첫 글자 20선 · 높이 44 · 비활성 Stone */
+  .mamoru-as-page .as-tabs-container{ padding-top:0; padding-bottom:0; padding-left:0; padding-right:0; }
+  .mamoru-as-page .as-tabs{ padding:0 var(--mp-side); gap:var(--mp-gap-20); }
+  .mamoru-as-page .as-tab{ font-size:var(--mp-fs-tab); padding:0; min-height:var(--mp-tap); }
+  .mamoru-as-page .as-tab::after{ left:0 !important; right:0 !important; }
+  .mamoru-as-page .as-tab:not(.active){ color:var(--stone) !important; }
+
+  /* 탭 제목 — 거대 번호는 제목 위로(좁은 폭) · 제목·부제 20선 · 부제 Stone */
+  .mamoru-as-page .as-section-head{ grid-template-columns:1fr; row-gap:0; padding-left:var(--mp-side) !important; padding-right:var(--mp-side) !important; }
+  .mamoru-as-page .as-section-head::before{ grid-row:auto; margin-bottom:var(--mp-gap-16); }
+  .mamoru-as-page .as-section-subtitle{ color:var(--stone) !important; }
+
+  /* ── 탭1 (다크) ── */
+  .intro-hero-video, .intro-hero-gif{ margin-left:var(--mp-side); margin-right:var(--mp-side); width:calc(100% - var(--mp-side) * 2); }
+  #tab-intro .intro-appeal p{ font-size:var(--mp-fs-sub) !important; }
+  .ba-sublabel{ font-size:var(--mp-fs-sub); }
+  .as-slider-container{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .as-slide-label, .as-slide-item > div{ font-size:var(--mp-fs-sub) !important; }
+  .intro-ba-slide{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .intro-ba-hint{ font-size:var(--mp-fs-sub); }
+  /* 슬라이드 점 — 누르는 곳 44, 보이는 점은 그대로 작게 */
+  .intro-ba-dots{ gap:0; margin-top:0; }
+  .mamoru-as-page .intro-ba-dot{ width:var(--mp-tap); height:var(--mp-tap); background:transparent; border-radius:0; transform:none; }
+  .intro-ba-dot::before{ display:none; }
+  .intro-ba-dot::after{ content:''; position:absolute; left:50%; top:50%; width:7px; height:7px; transform:translate(-50%,-50%); border-radius:50%; background:var(--sand); }
+  .intro-ba-dot.active::after{ width:9px; height:9px; background:var(--void); }
+  #tab-intro .intro-ba-dot::after{ background:var(--stone); }            /* 다크 바탕: 기존 Void 점은 바탕과 같아 안 보였음 */
+  #tab-intro .intro-ba-dot.active::after{ background:var(--cream); }
+  /* 왜 마모루인가 — 20선 · 번호는 글 위로 · 묶음 사이 32 */
+  .intro-why{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .intro-why__legend .intro-why__dim{ color:var(--warm-gray); }
+  #tab-intro .intro-why__item{ grid-template-columns:1fr; margin-top:var(--mp-gap-32); padding-top:var(--mp-gap-32) !important; }
+  #tab-intro .intro-why__item > *{ grid-column:1; }
+  #tab-intro .intro-why__idx{ grid-row:auto; margin-bottom:var(--mp-gap-16); }
+  .intro-gallery{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  /* 대표 서명 — 글 칸을 20선부터 (오른쪽 정렬 유지) */
+  .intro-ceo{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .intro-ceo__text{ flex:1; }
+  .intro-ceo__role{ font-size:var(--mp-fs-sub); opacity:1; }
+  .intro-process-story{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  #tab-intro .intro-timeline-desc{ font-size:var(--mp-fs-sub); }
+  .as-cta-top{ font-size:var(--mp-fs-sub); color:var(--stone); }
+
+  /* ── 진행방법 — 번호 칸 44 → 글 64선 · 단계 사이 가는 선 + 위아래 20 · 상자 안 상자 없앰 ── */
+  .as-step-flow{ gap:0; }
+  .mamoru-as-page .as-step-divider{ display:none !important; }
+  .mamoru-as-page .as-step-item{ grid-template-columns:calc(var(--mp-num-col) - var(--mp-gap-16)) 1fr clamp(64px,18vw,96px); column-gap:var(--mp-gap-16); padding:var(--mp-gap-20) 0; }
+  .mamoru-as-page .as-step-item + .as-step-divider + .as-step-item{ border-top:var(--mp-hairline); }
+  .mamoru-as-page .as-step-desc{ font-size:var(--mp-fs-body); }
+  .mamoru-as-page .as-step-note{ font-size:var(--mp-fs-sub); }
+  .mamoru-as-page .as-method-group{ background:transparent !important; border:0 !important; border-radius:0 !important; padding:0 !important; margin-top:var(--mp-gap-16); }
+  .mamoru-as-page .as-method-or-divider + .as-method-group{ margin-top:0; }
+  .as-method-or-divider{ margin:0; height:var(--mp-gap-64); font-size:var(--mp-fs-sub); color:var(--stone); }
+  /* 직접발송 그림도 방문수거처럼 글 아래 · 같은 시작선 */
+  .mamoru-as-page .as-method-group:has(.as-icon-item:only-child){ display:block; }
+  .mamoru-as-page .as-method-group:has(.as-icon-item:only-child) > .as-icon-row{ grid-template-columns:repeat(3,1fr); margin-top:var(--mp-gap-16) !important; }
+  .mamoru-as-page .as-method-group:has(.as-icon-item:only-child) .as-icon-circle{ width:clamp(60px,17vw,84px) !important; height:clamp(60px,17vw,84px) !important; }
+  .as-icon-name{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .as-step-link{ display:flex; align-items:center; min-height:var(--mp-tap); margin-top:0 !important; font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; }
+
+  /* ── 소요시간 — 섹션 사이 가는 선 + 위아래 32 · 20선 ── */
+  .mamoru-as-page .as-dur-divider{ display:none !important; }
+  .as-dur-section{ padding:var(--mp-gap-32) 0; }
+  .as-dur-section:first-child{ padding-top:0; }
+  .as-dur-section + .as-dur-divider + .as-dur-section{ border-top:var(--mp-hairline); }
+  .as-dur-sub{ max-width:none; margin-left:0; margin-right:0; }
+  .mamoru-as-page .as-dur-footnote{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .as-dur-wide-img{ margin-bottom:var(--mp-gap-24); }
+  /* 비교 — 2칸 + 사이 세로 가는 선 · 타사는 흐리게(18px 이상 Warm Gray) */
+  .mamoru-as-page .as-dur-compare-label{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; }
+  .mamoru-as-page .as-dur-compare-item + .as-dur-compare-item{ border-left:var(--mp-hairline) !important; padding-left:var(--mp-gap-20) !important; }
+  .mamoru-as-page .as-dur-compare-item.other .as-dur-compare-value{ color:var(--warm-gray) !important; }
+
+  /* ── 비용 — 상자 여백 빼고 20선 · 숫자와 단위 4px · 조건 13 Stone ── */
+  .as-price-cards, .as-shipping-section{ padding-left:0; padding-right:0; }
+  .mamoru-as-page .as-price-card + .as-price-card{ padding-left:var(--mp-gap-20) !important; }
+  .mamoru-as-page .as-price-card-value{ letter-spacing:-0.02em !important; }
+  .mamoru-as-page .as-price-card-value span{ font-size:0.3em !important; margin-left:4px; }   /* 기준 .mp-num__unit 과 같은 0.3em · 4px */
+  .mamoru-as-page .as-price-card-unit{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; margin-top:8px; }
+  .as-shipping-header{ text-align:left; }
+  .as-shipping-cards{ gap:var(--mp-gap-32); }
+  .as-shipping-original, .as-shipping-original span{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; }
+  .as-shipping-foot{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; text-align:left !important; }
+  .as-shipping-row{ font-size:var(--mp-fs-body-min); }
+  .as-shipping-note{ font-size:var(--mp-fs-sub); }
+
+  /* ── 포장 — 사진 20선(폭 100%) · 글 20선 · 묶음 사이 32 ── */
+  .as-packing-list{ padding-left:0; padding-right:0; gap:var(--mp-gap-32); }
+  .as-packing-image{ width:100% !important; margin:0 !important; padding:0 !important; background:transparent !important; }
+  .as-packing-image video{ border-radius:var(--mp-r-1) !important; }
+  .as-packing-content{ padding:var(--mp-gap-16) 0 0; }
+  .mamoru-as-page .as-packing-step:not(.star){ color:var(--stone) !important; }
+  .mamoru-as-page .as-packing-desc{ font-size:var(--mp-fs-body-min); }
+  .mamoru-as-page .as-packing-note{ margin:var(--mp-gap-32) 0 0; font-size:var(--mp-fs-sub); }
+  #tab-packing button[onclick]{ min-height:var(--mp-tap-row); }
+
+  /* ── QnA — 질문·답 15px · 문의 버튼 44 ── */
+  .mamoru-as-page .as-faq-question{ font-size:var(--mp-fs-body); }
+  .mamoru-as-page .as-faq-answer p{ font-size:var(--mp-fs-body); }
+  .as-kakao-link{ display:inline-flex !important; align-items:center; min-height:var(--mp-tap); }
+}
 </style>
 
 </head>
@@ -2175,7 +2296,7 @@ img[src=""], video[src=""] {
     <div class="b-hero__plate" aria-hidden="true">
       <p><b>DWG. RESTORATION</b></p>
       <p>SUBJECT — SHEARS / BLADE · PIVOT</p>
-      <p>PROCESS — 5 STEPS · 2–3 DAYS</p>
+      <p>PROCESS — 5 STEPS · 2–4 DAYS</p>
       <p>BY — MAMORU, DIRECT</p>
     </div>
     <div class="b-hero__photo">
@@ -2200,7 +2321,7 @@ img[src=""], video[src=""] {
       <!-- [TEXT] 메인 타이틀 -->
       <h1 class="as-hero-title b-seq"><span class="lt">복원수리 안내</span>첫 날의 커트감을 되찾아 드립니다</h1>
       <dl class="b-spec b-seq">
-        <div><dt>2~3<span>일</span></dt><dd>보내주신 날 기준<br>받아보시는 기간</dd></div>
+        <div><dt>2~4<span>일</span></dt><dd>발송일 · 수거일 기준</dd></div>
         <div><dt>5<span>단계</span></dt><dd>접수부터<br>발송까지</dd></div>
         <div><dt>직접</dt><dd>대표 책임자가<br>진단·작업·책임</dd></div>
       </dl>
@@ -2386,7 +2507,7 @@ img[src=""], video[src=""] {
       <div class="intro-why__rule"></div>
 
       <article class="intro-why__item">
-        <div class="intro-why__idx"><b>01</b> / 03</div>
+        <div class="intro-why__idx"><b>01</b><span class="intro-why__of"> / 03</span></div>
         <p class="intro-why__problem">판매한 사람에게 맡기고, 기다립니다<br>딜러가 수거해 외부 업체로 보냅니다.<br>작업자가 누군지, 사용자의 불편을 알고 수리하는지 모릅니다</p>
         <div class="intro-why__cue"></div>
         <h4 class="intro-why__atitle">마모루는 직접 합니다</h4>
@@ -2394,7 +2515,7 @@ img[src=""], video[src=""] {
       </article>
 
       <article class="intro-why__item">
-        <div class="intro-why__idx"><b>02</b> / 03</div>
+        <div class="intro-why__idx"><b>02</b><span class="intro-why__of"> / 03</span></div>
         <p class="intro-why__problem">가위를 맡기고 <br>얼마 가지않아 불편함이 찾아옵니다<br>본연의 날 각도가 아닌 잠깐의불편을 막는 수리는<br>당장의 불편만 덮으며, 더 큰 불편은 가속화 됩니다</p>
         <div class="intro-why__cue"></div>
         <h4 class="intro-why__atitle">임시방편이 아닌 가위복원</h4>
@@ -2402,7 +2523,7 @@ img[src=""], video[src=""] {
       </article>
 
       <article class="intro-why__item">
-        <div class="intro-why__idx"><b>03</b> / 03</div>
+        <div class="intro-why__idx"><b>03</b><span class="intro-why__of"> / 03</span></div>
         <p class="intro-why__problem">새로 살 때가 되었다?<br>사용하다보면 판매자가 하는 소리를 듣곤 합니다<br>지금 쓰던 가위를 바꿔야할 이유를 이해할 수 있도록 대지도 못하면서요</p>
         <div class="intro-why__cue"></div>
         <h4 class="intro-why__atitle">두 동강 나지 않은이상 가능</h4>
@@ -2581,15 +2702,15 @@ img[src=""], video[src=""] {
             <p class="as-step-desc">3가지 방법에 맞추어 수거요청일에 수거 진행</p>
             <div class="as-icon-row">
               <div class="as-icon-item">
-                <div class="as-icon-circle"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/3876fc8ff40d5.png" alt="문앞보관"></div>
+                <div class="as-icon-circle" aria-hidden="true"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/3876fc8ff40d5.png" alt="문앞보관"></div>
                 <span class="as-icon-name">문앞보관</span>
               </div>
               <div class="as-icon-item">
-                <div class="as-icon-circle"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/899f7ba019566.png" alt="카운터보관"></div>
+                <div class="as-icon-circle" aria-hidden="true"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/899f7ba019566.png" alt="카운터보관"></div>
                 <span class="as-icon-name">카운터보관</span>
               </div>
               <div class="as-icon-item">
-                <div class="as-icon-circle"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/fa4a888f822d0.png" alt="직접전달"></div>
+                <div class="as-icon-circle" aria-hidden="true"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/fa4a888f822d0.png" alt="직접전달"></div>
                 <span class="as-icon-name">직접전달</span>
               </div>
             </div>
@@ -2604,7 +2725,7 @@ img[src=""], video[src=""] {
             <p class="as-step-desc">접수 후 7일 이내 직접 발송</p>
             <div class="as-icon-row">
               <div class="as-icon-item">
-                <div class="as-icon-circle"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/54b3187745037.png" alt="직접발송"></div>
+                <div class="as-icon-circle" aria-hidden="true"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/54b3187745037.png" alt="직접발송"></div>
               </div>
             </div>
           </div>
@@ -2618,7 +2739,7 @@ img[src=""], video[src=""] {
           <div class="as-step-icon"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/7aec0a5522785.png" alt="포장"></div>
           <p class="as-step-title">포장 후 가위 보내기</p>
           <p class="as-step-desc">접수 후, 안내드린 포장방법을 참고하여 준비 후 <b>접수방식에 맞추어</b> 마모루로 보내집니다</p>
-          <p style="margin-top:10px;font-size:12px;color:var(--warm-gray);cursor:pointer;text-decoration:underline;text-underline-offset:3px;" onclick="document.querySelector('[data-tab=packing]').click();">포장방법 보기 →</p>
+          <p class="as-step-link" style="margin-top:10px;font-size:12px;color:var(--warm-gray);cursor:pointer;text-decoration:underline;text-underline-offset:3px;" onclick="document.querySelector('[data-tab=packing]').click();">포장방법 보기 →</p>
         </div>
 
         <div class="as-step-divider"></div>
@@ -2671,9 +2792,23 @@ img[src=""], video[src=""] {
 
         <!-- 섹션 1: 핵심 소요일 -->
         <div class="as-dur-section">
-          <h2 class="as-dur-heading">가위를 보내주신 날 기준으로<br>2~3일 후 받아보십니다</h2>
-          <!-- [IMG] 캘린더 이미지 -->
-          <div class="as-dur-cal-img"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/eecc6eec779ee.png" alt="캘린더 이미지"></div>
+          <h2 class="as-dur-heading">접수 방법에 따라 기준일이 다릅니다</h2>
+          <!-- [TEXT] 접수 방법별 소요시간 (작업실 46번 · 2026-11-29 대표님 확정 — 캘린더 그림 대신 글자 3줄 · 숫자 시작선 맞춤) -->
+          <ul class="mp-num-rows as-dur-rows">
+            <li class="mp-num-row">
+              <div><span class="mp-num-row__name">직접발송</span><span class="mp-num-row__basis">발송일 기준</span></div>
+              <span class="mp-num mp-num-row__value">2~4<span class="mp-num__unit">일</span></span>
+              <p class="as-dur-row-note">택배 도착이 늦어지는 날에는 받아보시는 날도 그만큼 함께 늦어질 수 있습니다</p>
+            </li>
+            <li class="mp-num-row">
+              <div><span class="mp-num-row__name">방문수거</span><span class="mp-num-row__basis">수거일 기준</span></div>
+              <span class="mp-num mp-num-row__value">2~3<span class="mp-num__unit">일 후</span></span>
+            </li>
+            <li class="mp-num-row">
+              <div><span class="mp-num-row__name">직접방문</span><span class="mp-num-row__basis">당일수리 · 자루당</span></div>
+              <span class="mp-num mp-num-row__value">5~15<span class="mp-num__unit">분</span></span>
+            </li>
+          </ul>
           <div class="as-step-note" style="margin-top:20px;">
             주말 및 공휴일은 소요일에서 제외됩니다. 수거처리 및 직접발송이 지연될 경우 그에 따른 수령일도 지연됩니다.
           </div>
@@ -2689,11 +2824,10 @@ img[src=""], video[src=""] {
 
         <div class="as-dur-divider"></div>
 
-        <!-- 복원수리 이미지 (가로폭) -->
-        <div class="as-dur-wide-img"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/24aff72079b18.jpg" alt="복원수리 작업 이미지"></div>
-
         <!-- 섹션 3: 마모루 직접작업 비교 -->
         <div class="as-dur-section">
+          <!-- 복원수리 이미지 (가로폭) — 46번: 섹션 사이 간격을 한 값으로 맞추려고 섹션 3 안으로 옮김 -->
+          <div class="as-dur-wide-img"><img src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/24aff72079b18.jpg" alt="가위를 손질하는 손"></div>
           <h3 class="as-dur-heading">마모루는 직접 작업하여 빠릅니다</h3>
           <p class="as-dur-sub">일반적인 가위회사의 경우 <b>작업을 외주업체로 보내어 진행</b>하기에, 보통 7~15일까지도 소요됩니다</p>
           <div class="as-dur-compare">
@@ -2725,7 +2859,7 @@ img[src=""], video[src=""] {
   <div class="as-tab-content" id="tab-price">
     <div class="as-section-head">
       <h2 class="as-section-title">복원수리 비용</h2>
-      <p class="as-section-subtitle">부담 없는 비용으로, 첫 날의 절삭력을 되찾아 드립니다</p>
+      <p class="as-section-subtitle">첫 날의 절삭력을 되찾아 드립니다</p>
     </div>
     <section class="as-section">
       <div class="as-price-cards">
@@ -2779,14 +2913,14 @@ img[src=""], video[src=""] {
                 <span class="price">무료</span>
               </div>
             </div>
-            <p style="margin-top:10px;font-size:11px;color:var(--text-tertiary);line-height:1.6;text-align:center;">보내실 때 택배비는 고객님 선불 부담이며 위 비용과 별도입니다</p>
+            <p class="as-shipping-foot" style="margin-top:10px;font-size:11px;color:var(--text-tertiary);line-height:1.6;text-align:center;">보내실 때 택배비는 고객님 선불 부담이며 위 비용과 별도입니다</p>
           </div>
         </div>
 
         <!-- 주석 -->
         <div class="as-shipping-note">
           비용은 입고 후 검수 결과에 따라 자동계산되어 입금 안내 알림톡을 받으시게 됩니다. 수리 불필요한 경우 자루수에서 제외하여 차감됩니다.
-          <p style="margin-top:12px;font-weight:600;color:var(--text-primary);">예) 마모루 가위 3자루 방문수거 → 수리비 30,000원 + 배송비 무료</p>
+          <span class="as-shipping-ex" style="display:block;margin-top:12px;font-weight:600;color:var(--text-primary);">예) 마모루 가위 3자루 방문수거 → 수리비 30,000원 + 배송비 무료</span>
         </div>
       </div>
     </section>
@@ -2888,7 +3022,7 @@ img[src=""], video[src=""] {
           <span class="as-faq-icon">+</span>
         </button>
         <div class="as-faq-answer">
-          <p>가위를 보내주신 날 기준 2~3일 후 받아보실 수 있습니다. 입고 당일 출고를 원칙으로 하며, 주말 및 공휴일은 소요일에서 제외됩니다.</p>
+          <p>직접발송은 발송일 기준 2~4일, 방문수거는 수거일 기준 2~3일 후 받아보실 수 있습니다. 입고 당일 출고를 원칙으로 하며, 주말 및 공휴일은 소요일에서 제외됩니다.</p>
         </div>
       </div>
 
@@ -2935,7 +3069,7 @@ img[src=""], video[src=""] {
 
     <div style="text-align:center;padding:32px 24px 0;">
       <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">궁금한 점이 더 있으신가요?</p>
-      <a href="https://pf.kakao.com/_KHWNb/chat" target="_blank" rel="noopener" style="display:inline-block;padding:10px 24px;background:var(--shell);border:1px solid var(--border-subtle);border-radius:100px;color:var(--text-primary);font-size:13px;font-weight:600;text-decoration:none;font-family:inherit;">카카오톡으로 문의하기</a>
+      <a class="as-kakao-link" href="https://pf.kakao.com/_KHWNb/chat" target="_blank" rel="noopener" style="display:inline-block;padding:10px 24px;background:var(--shell);border:1px solid var(--border-subtle);border-radius:100px;color:var(--text-primary);font-size:13px;font-weight:600;text-decoration:none;font-family:inherit;">카카오톡으로 문의하기</a>
     </div>
   </div>
 

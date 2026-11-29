@@ -8,6 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="MAMORU 이달의 리뷰 이벤트">
 <meta property="og:description" content="마모루 이달의 리뷰 이벤트 — 참여 방법과 이달의 상품, 지난 당첨자를 안내합니다.">
+<meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
 <!--
   📄 리뷰 이벤트 페이지 (자사몰 리뷰 기반) — 시안 v2
   🎯 제품 동봉 종이 QR / 후기 알림톡이 도착하는 페이지. "진짜 후기"에 이달의 상품으로 감사.
@@ -17,6 +18,7 @@
 -->
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<link rel="stylesheet" href="../brand/css/mamoru-page-standard.css"><!-- 모바일 기준 변수 (작업실 46번) -->
 <style>
 /* ═══ KIT (Page Kit v1.0) ═══ */
 :root{
@@ -310,6 +312,47 @@ body{ margin:0; } /* 원본은 body 기본 여백 8px 이 남아 띠(band)가 �
   .re-rank__scroll:has(.re-rc + .re-rc) .re-rc{ flex-basis:calc(50% - 6px); }
   .re-rank__scroll{ scrollbar-width:thin; scrollbar-color:var(--sand) transparent; padding-bottom:10px; }
 }
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══
+   PC(768 이상) 무변경. 문구·스크립트 동작 무변경 */
+@media (max-width: 767px) {
+  /* 본문 15px */
+  .mm-body, .re-hero__note, .re-rc__review, .re-modal__review{ font-size:var(--mp-fs-body); }
+  .b-hero .mm-sub{ font-size:var(--mp-fs-body); }
+  /* 밝은 띠의 영문 라벨·보조 글씨 → Stone (대비 4.5↑). 어두운 히어로는 그대로 */
+  .mm-band:not(.mm-band--dark) .mm-label{ color:var(--stone); }
+  .mm-band:not(.mm-band--dark) .mm-sub, .re-hint{ color:var(--stone); font-size:var(--mp-fs-sub); }
+  /* 히어로 — 마감·발표 줄 13px (어두운 바탕 Mist = 대비 충분) */
+  .re-count__cap, .re-deadline, .re-draw{ font-size:var(--mp-fs-sub); }
+  .re-imgph, .re-prize__mediaph, .re-rank__prodph, .re-rc__photoph{ font-size:var(--mp-fs-sub); }
+  /* 지난 당첨자 탭 — 첫 글자 20선, 안 고른 탭 Stone */
+  .re-tab{ padding:10px 0; color:var(--stone); }
+  .re-tab[aria-selected="true"]{ color:var(--void); }
+  /* 등수 — 좁으면 상품 사진을 글 위로, 후기 카드 상자 → 가는 선 */
+  .re-rank__label{ flex-wrap:wrap; }
+  .re-rank__swipe{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .re-rank__body{ flex-direction:column; gap:var(--mp-gap-16); }
+  .re-rank__scroll{ gap:var(--mp-gap-16); }
+  .re-rc{ background:transparent; border:0; border-radius:0; padding:0; }
+  .re-rc + .re-rc{ border-left:var(--mp-hairline); padding-left:var(--mp-gap-16); }
+  .re-rc__phone, .re-rc__route{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  /* 「후기 전체 보기」 — 누르는 높이 44, 밑줄은 글자 바로 아래 */
+  .re-rc__more{ display:inline-flex; align-items:center; min-height:var(--mp-tap); margin-top:0; padding:0; border-bottom:0; font-size:var(--mp-fs-sub); white-space:nowrap; text-decoration:underline; text-underline-offset:4px; }
+  .re-rc__more::before{ content:none; }
+  .re-modal__phone, .re-modal__route{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .re-modal__close{ width:var(--mp-tap); height:var(--mp-tap); }
+  /* 이달의 상품 — 상자 → 가는 선 줄, 사진·글 20선 */
+  .re-prizes{ gap:0; }
+  .re-prize{ background:transparent; border:0; border-top:var(--mp-hairline); border-radius:0; padding:var(--mp-gap-16) 0; }
+  .re-prize.is-feature{ border:0; padding:0 0 var(--mp-gap-24); }
+  .re-prize.is-feature .re-prize__media{ border:0; }
+  .re-prize.is-feature .re-prize__info{ padding:var(--mp-gap-16) 0 0; }
+  .re-prize__rank{ font-size:var(--mp-fs-sub); }
+  .re-prize__pick .lab, .re-prize.is-feature .re-prize__pick .lab{ font-size:var(--mp-fs-sub); }
+  .re-prize:not(.is-feature) .re-prize__pick .lab{ color:var(--stone); }
+  /* 참여 방법 — 단계 사이 32, 안내 한 줄 = 왼쪽 검은 세로선 */
+  .re-step + .re-step{ margin-top:var(--mp-gap-32); padding-top:var(--mp-gap-32); }
+  .re-step__hint{ padding:2px 0 2px 14px; border-left:2px solid var(--void); font-size:var(--mp-fs-sub); color:var(--stone); }
+}
 </style>
 </head>
 <body>
@@ -525,7 +568,7 @@ body{ margin:0; } /* 원본은 body 기본 여백 8px 이 남아 띠(band)가 �
   </div>
 
   <!-- ═══════════ 유의사항 ═══════════ -->
-  <div class="mm-band mm-band--parchment">
+  <div class="mm-band mm-band--parchment re-notes-band">
     <div class="mm-inner mm-inner--tight mm-reveal">
       <p class="mm-label">NOTICE</p>
       <ul class="re-notes" style="margin-top:14px;">
@@ -660,7 +703,7 @@ function kstText(k){
     $('rmRoute').textContent = card.getAttribute('data-route')||'';
     var rev=card.querySelector('.re-rc__review'); $('rmReview').textContent = rev?rev.textContent:'';
     var ph=$('rmPhotos'); ph.innerHTML='';
-    card.querySelectorAll('.re-rc__photo').forEach(function(img){ var c=document.createElement('img'); c.src=img.getAttribute('src'); ph.appendChild(c); });
+    card.querySelectorAll('.re-rc__photo').forEach(function(img){ var c=document.createElement('img'); c.src=img.getAttribute('src'); c.alt='후기 사진'; ph.appendChild(c); });
     savedY = window.scrollY || window.pageYOffset || 0;
     document.body.style.position='fixed'; document.body.style.top=(-savedY)+'px';
     document.body.style.left='0'; document.body.style.right='0'; document.body.style.width='100%';
@@ -805,7 +848,7 @@ function kstText(k){
       // 2026-10-08 fix: 상품 이미지는 image_urls(배열·신형)에 저장된다. 예전 코드는 image_url(구)만 봐서
       //   TMS 에 이미지를 올려도 지난 당첨자 블록엔 항상 자리표시만 나왔다 → prizeImgs() 로 신·구 모두 읽는다
       var pim = prizeImgs(p);
-      var prod = pim.length ? '<img src="'+esc(pim[0])+'" alt="">' : '<span class="re-rank__prodph">'+rank+'등<br>상품<br>이미지</span>';
+      var prod = pim.length ? '<img src="'+esc(pim[0])+'" alt="'+rank+'등 상품">' : '<span class="re-rank__prodph">'+rank+'등<br>상품<br>이미지</span>';
       var swipe = ws.length>1 ? '<span class="re-rank__swipe">← 옆으로 밀어보기</span>' : '';
       html+='<div class="re-rank'+(rank===1?' re-rank--1':'')+'">'
         +'<div class="re-rank__label"><span class="re-rank__badge">'+esc((ws[0]&&ws[0].rank_label)||(rank+'등'))+'</span><span class="re-rank__cnt">'+ws.length+'명 당첨</span>'+swipe+'</div>'

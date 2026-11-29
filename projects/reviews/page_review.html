@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>후기 작성 | MAMORU</title>
+  <meta property="og:title" content="후기 작성 | MAMORU">
+  <meta property="og:description" content="소중한 후기를 남겨주세요">
+  <meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
+  <link rel="stylesheet" href="../brand/css/mamoru-page-standard.css"><!-- 모바일 기준 변수 (작업실 46번) -->
   <style>
     /* 캐논 토큰 (Brand Guide SSOT) */
     :root {
@@ -256,6 +260,27 @@ textarea:focus{ border-color:var(--void); outline:1px solid var(--void); outline
 .product-item.selected{ border-color:var(--void); outline:1px solid var(--void); outline-offset:-2px; }
 .product-item .pname{ font-weight:700; }
 .product-item .pbadge{ border-radius:2px; }
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══
+   PC(768 이상) 무변경. 입력·등록 동작 무변경 */
+@media (max-width: 767px) {
+  .container{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .header::before{ color:var(--stone); }
+  .chip{ font-size:var(--mp-fs-sub); }
+  .customer-info .meta{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .form-group .optional{ color:var(--stone); }
+  #main .form-group{ padding-top:var(--mp-gap-20); margin-bottom:var(--mp-gap-24); }
+  #main .customer-info + .form-group{ margin-top:var(--mp-gap-24); }
+  .star{ width:var(--mp-tap); height:var(--mp-tap); }
+  .star-rating{ gap:4px; }
+  .star-hint, .tag-hint{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .tag-chip{ font-size:var(--mp-fs-sub); min-height:var(--mp-tap); }
+  .photo-btn .text{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .photo-remove::after{ content:''; position:absolute; inset:-11px; } /* 누르는 영역 44 (보이는 크기 그대로) */
+  .product-item .poption{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .product-item .pbadge{ font-size:var(--mp-fs-sub); }
+  /* 등록 전(비활성) 버튼 — 흐린 바탕 + Stone 글씨(대비 4.5↑), 활성 = 검정 채움 */
+  .btn-primary:disabled{ background:var(--parchment); color:var(--stone); }
+}
 </style>
 </head>
 <body>

@@ -8,6 +8,9 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="MAMORU 상담 안내">
   <meta property="og:description" content="마모루 가위 상담 안내 — 직접 방문, 출장, 톡 상담의 진행 방법을 안내합니다.">
+  <meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png"><!-- 작업실 46번: 카톡·문자 미리보기 그림 -->
+  <!-- 모바일 기준 원본(작업실 46번) — 페이지 <style>보다 앞 -->
+  <link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
   <!-- Brand Guide v1.0 폰트: Outfit + Plus Jakarta Sans + Pretendard -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -483,16 +486,16 @@ html, body {
 }
 
 /* 버튼형 스텝 (시간조율 요청) */
-.process-step-action {
+.process-step-action { /* 46번: 행동 단계는 data-step="action" — 이 바탕·선은 뒤 트렌디 레이어가 덮어 원래도 안 보였음 */
   background: var(--mm-ink-soft);
   border-color: rgba(26,26,26,0.05);
 }
 
-.process-step-action .process-step-image {
+.process-step-action .process-step-image, .process-step[data-step="action"] .process-step-image {
   background: rgba(26,26,26,0.05);
 }
 
-.process-step-action .process-step-title {
+.process-step-action .process-step-title, .process-step[data-step="action"] .process-step-title {
   color: var(--mm-ink-dark);
 }
 
@@ -1737,6 +1740,69 @@ html, body {
 }
 /* PC 본문 15px */
 @media screen and (min-width: 768px){ .about-benefit-desc{ font-size:15px; } }
+
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══ */
+/* 만들 때 자리표시(톡상담 탭 「캐릭터」 점선 원) — 고객에게 보이던 메모라 PC·모바일 모두 자리째 숨김 */
+.mamoru-consult-page .tab-character:has(.tab-character-placeholder){ display:none; }
+@media (max-width: 767px) {
+  /* 히어로 — 한글 13 · 작은 글씨 Stone */
+  .mamoru-consult-page .b-tag small{ font-size:var(--mp-fs-sub); }
+  .mamoru-consult-page .b-hero__body .consult-hero-label{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; }
+  .mamoru-consult-page .b-spec dd{ font-size:var(--mp-fs-sub); color:var(--stone); }
+
+  /* 탭 — 글씨 13 · 흐린 탭도 Stone(활성 = Void 굵게 + 밑줄로 구분) */
+  .mamoru-consult-page .consult-tab{ font-size:var(--mp-fs-tab); color:var(--stone) !important; }
+  .mamoru-consult-page .consult-tab.active{ color:var(--void) !important; }
+  .mamoru-consult-page .consult-tabs-container > .mmt-tab-label{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; }
+  /* 탭 첫 글자 = 20 선 (탭 안쪽 여백 12만큼 바깥 여백을 줄임) */
+  .mamoru-consult-page .consult-tabs-container{ justify-content:start !important; padding-left:calc(var(--mp-side) - 12px) !important; padding-right:calc(var(--mp-side) - 12px) !important; }
+  .mamoru-consult-page .consult-tabs-container > .consult-tabs:first-child{ justify-content:flex-start !important; }
+  .mamoru-consult-page .consult-tabs-container > .mmt-tab-label{ padding-left:12px !important; }
+
+  /* 왜, 마모루 상담인가 (다크) — 시작선 20 · 좁은 폭은 번호를 글 위로 · 어두운 바탕 작은 글씨는 Mist(4.5:1 이상) */
+  .mamoru-consult-page .consult-why{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .mamoru-consult-page .cwhy__legend .cwhy__dim,
+  .mamoru-consult-page .cwhy__problem,
+  .mamoru-consult-page .cwhy__idx{ color:var(--mist); }
+  .mamoru-consult-page .cwhy__item{ display:block; margin-top:var(--mp-gap-32); padding-top:var(--mp-gap-32); }
+  .mamoru-consult-page .cwhy__item:first-of-type{ padding-top:var(--mp-gap-24); }
+  .mamoru-consult-page .cwhy__idx{ margin:0 0 var(--mp-gap-16) !important; }
+
+  /* 마모루에서 구매하시면 — 설명 Stone · 「복원수리 안내 →」 누르는 높이 44 */
+  .mamoru-consult-page .about-benefit-desc{ color:var(--stone); }
+  /* 번호 옆 글 들여쓰기 = 진행 단계와 같은 한 값(번호 칸 44 → 글 64) */
+  .mamoru-consult-page .about-benefit-card{ grid-template-columns:var(--mp-num-col) 1fr; column-gap:0; }
+  .mamoru-consult-page .about-benefit-card > .about-benefit-icon{ font-size:28px !important; line-height:1 !important; letter-spacing:-.02em !important; color:var(--mist) !important; } /* = .mp-step__no */
+  .mamoru-consult-page .about-benefit-link{ display:inline-flex; align-items:center; min-height:var(--mp-tap); margin-top:0; font-size:var(--mp-fs-sub); border-bottom:0 !important; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; }
+
+  /* 진행방식 탭(직접방문·출장·톡) — 상자 안 상자 → 20 선 평평한 묶음, 번호 칸 44 → 글 시작선 64 */
+  .mamoru-consult-page .tab-character{ text-align:center; }
+  .mamoru-consult-page .method-intro-title,
+  .mamoru-consult-page .method-intro-desc{ color:var(--stone); }
+  .mamoru-consult-page .process-section,
+  .mamoru-consult-page .method-notes,
+  .mamoru-consult-page .method-location{ padding-left:0; padding-right:0; }
+  .mamoru-consult-page .process-section-title{ font-size:var(--mp-fs-label-en) !important; color:var(--stone) !important; }
+  .mamoru-consult-page .process-step{ grid-template-columns:var(--mp-num-col) 1fr; column-gap:0; padding:var(--mp-gap-20) 0; }
+  .mamoru-consult-page .process-step-number{ font-size:28px !important; line-height:1 !important; color:var(--mist) !important; } /* = .mp-step__no */
+  .mamoru-consult-page .process-step-title{ font-size:var(--mp-fs-step-title); line-height:var(--mp-lh-title); }
+  .mamoru-consult-page .process-step-desc{ font-size:var(--mp-fs-body); line-height:var(--mp-lh-body); color:var(--stone); }
+  .mamoru-consult-page .action-hint{ font-size:var(--mp-fs-sub); }
+  .mamoru-consult-page .method-notes-card{ border-left:0 !important; border-top:var(--mp-hairline) !important; padding:var(--mp-gap-20) 0 0 !important; }
+  .mamoru-consult-page .method-note-item{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .mamoru-consult-page .method-tip{ margin-top:var(--mp-gap-20); padding-top:var(--mp-gap-20) !important; }
+  .mamoru-consult-page .method-tip-text{ font-size:var(--mp-fs-sub); }
+  .mamoru-consult-page .method-location-label{ font-size:var(--mp-fs-sub); }
+  .mamoru-consult-page .method-location-card a{ display:inline-flex !important; align-items:center; min-height:var(--mp-tap); }
+
+  /* Q&A — 시작선 20 · 질문 15/600 Void · 답 15 Stone · 누르는 줄 48 · 덧붙임은 회색 상자 대신 왼쪽 세로선 */
+  .mamoru-consult-page .qna-list{ padding-left:0; padding-right:0; }
+  .mamoru-consult-page .qna-question{ min-height:var(--mp-tap-row); padding:var(--mp-gap-16) 0 !important; }
+  .mamoru-consult-page .qna-question-text{ font-size:var(--mp-fs-body); font-weight:600 !important; }
+  .mamoru-consult-page .qna-answer{ padding:0 0 var(--mp-gap-20); }
+  .mamoru-consult-page .qna-answer-text{ font-size:var(--mp-fs-body); line-height:var(--mp-lh-body); color:var(--stone); }
+  .mamoru-consult-page .qna-answer-sub{ margin-top:var(--mp-gap-16); padding:2px 0 2px 14px; background:transparent; border-left:2px solid var(--void); border-radius:0; font-size:var(--mp-fs-sub); color:var(--stone); }
+}
 </style>
 
 </head>
@@ -1876,11 +1942,11 @@ html, body {
       <div class="about-image fade-in" style="margin-top: 32px;">
         <img src="images/상담현장.jpg" alt="마모루 상담 현장"
              onerror="if(!this.dataset.png){this.dataset.png=1;this.src='images/상담현장.png';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}">
-        <div class="about-image-placeholder" style="display:none;">상담 현장 이미지<br>images/상담현장.jpg 또는 .png</div>
+        <div class="about-image-placeholder" style="display:none;"></div>
       </div>
 
       <!-- ④ 상담철칙 — parchment 배경 (실무 원칙 먼저) -->
-      <div style="background: #EDEBE8; margin: 32px -20px 0; padding: 48px 20px;" class="fade-in mmt-bleed">
+      <div style="background: #EDEBE8; margin: 32px -20px 0; padding: 48px 20px;" class="fade-in mmt-bleed mmt-bleed--creed">
         <div class="about-principles" style="padding-bottom: 0;">
           <p class="about-principles-title">상담철칙</p>
           <!-- [TEXT] 리스트 항목 — 중요 문구는 <b>...</b> 로 볼드 처리 -->
@@ -1899,7 +1965,7 @@ html, body {
       </div>
 
       <!-- ⑤ 큰 메시지 — 다크 배경으로 강한 대비 (상담철칙 → 결심 유도) -->
-      <div style="background: var(--mm-bg-dark); margin: 0 -20px; padding: 56px 20px;" class="fade-in mmt-bleed">
+      <div style="background: var(--mm-bg-dark); margin: 0 -20px; padding: 56px 20px;" class="fade-in mmt-bleed mmt-bleed--cut">
         <div style="max-width: 600px; margin: 0 auto; text-align: center;">
           <p style="font-family: 'Outfit','Plus Jakarta Sans',sans-serif; font-size: clamp(26px,7vw,42px); font-weight: 800; color: var(--mm-text-w); line-height: 1.12; letter-spacing: 0.005em; text-wrap: balance;">
             CUT THE FAKE,<br>KEEP THE REAL
@@ -1915,13 +1981,13 @@ html, body {
       </div>
 
       <!-- ⑧ 마모루에서 구매하시면 — 배경 구분 + 4카드 (위계: 번호 흐림 → 제목 진함 → 설명 회색·핵심어 볼드) -->
-      <div style="background: #EDEBE8; margin: 32px -20px 0; padding: 48px 20px 40px;" class="fade-in mmt-bleed">
+      <div style="background: #EDEBE8; margin: 32px -20px 0; padding: 48px 20px 40px;" class="fade-in mmt-bleed mmt-bleed--benefits">
         <h3 class="about-benefits-title">마모루에서 구매하시면</h3>
         <div class="about-benefits-grid">
           <div class="about-benefit-card fade-in">
             <div class="about-benefit-icon">01</div>
-            <h4 class="about-benefit-title">복원수리 50% 할인적용</h4>
-            <p class="about-benefit-desc">마모루 가위는<br><b>복원수리 50% 할인</b>이 적용됩니다</p>
+            <h4 class="about-benefit-title">복원수리 자루당 1만원</h4>
+            <p class="about-benefit-desc">마모루 가위는<br><b>복원수리 자루당 1만원</b><br>(타사 가위 2만원)</p>
             <span class="about-benefit-link" onclick="window.parent.postMessage({type:'MAMORU_NAVIGATE',url:'/60'},'*')">복원수리 안내 →</span>
           </div>
           <div class="about-benefit-card fade-in delay-1">
@@ -1943,7 +2009,7 @@ html, body {
       </div><!-- /benefits parchment bg -->
 
       <!-- ⑨ 클로징 다크 띠 — 비교 권유 (브랜드 자신감) -->
-      <div style="background: var(--mm-bg-dark); margin: 32px -20px 0; padding: clamp(56px,13vw,88px) 20px;" class="fade-in mmt-bleed">
+      <div style="background: var(--mm-bg-dark); margin: 32px -20px 0; padding: clamp(56px,13vw,88px) 20px;" class="fade-in mmt-bleed mmt-bleed--closing">
         <div style="max-width: 600px; margin: 0 auto; text-align: center;">
           <p style="font-size: clamp(15px,4vw,19px); color: var(--mm-text-w2); line-height: 1.75; letter-spacing: -0.01em;">
             비교하셔도 됩니다<br>
@@ -1963,7 +2029,7 @@ html, body {
   <div class="consult-tab-content" id="tab-visit">
     <div class="tab-character">
       <div class="tab-character-image">
-        <img class="fr-fic fr-dii" src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/e23be01a7b4cf.png" alt="직접방문_아이콘.png">
+        <img class="fr-fic fr-dii" src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/e23be01a7b4cf.png" alt="직접방문 상담 그림">
       </div>
     </div>
     <section class="consult-section" style="padding-top: 16px;">
@@ -2043,7 +2109,7 @@ html, body {
   <div class="consult-tab-content" id="tab-dispatch">
     <div class="tab-character">
       <div class="tab-character-image">
-        <img class="fr-fic fr-dii" src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/1e19cedccfb2a.png" alt="출장상담진행.png">
+        <img class="fr-fic fr-dii" src="https://cdn.imweb.me/upload/S20250825bc9b09c7146df/1e19cedccfb2a.png" alt="출장 상담 그림">
       </div>
     </div>
     <section class="consult-section" style="padding-top: 16px;">
@@ -2087,7 +2153,7 @@ html, body {
 
           <div class="process-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="M6 14l6 6 6-6"/></svg></div>
 
-          <div class="process-step process-step-action">
+          <div class="process-step" data-step="action">
             <div class="process-step-image">
               <span class="process-step-number">3</span>
               <!-- ✏️ 수정가능: 출장 STEP3 이미지 (src URL만 교체) -->
@@ -2145,7 +2211,7 @@ html, body {
     <div class="tab-character">
       <div class="tab-character-image">
         <!-- <img src="톡상담_캐릭터URL" alt="톡상담"> -->
-        <div class="tab-character-placeholder">캐릭터</div>
+        <div class="tab-character-placeholder" aria-hidden="true"></div>
       </div>
     </div>
     <section class="consult-section" style="padding-top: 16px;">

@@ -8,12 +8,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="MAMORU | 가위 전문 브랜드">
 <meta property="og:description" content="MAMORU — 미용가위 전문 브랜드. 수냉식 복원수리와 맞춤 상담을 소개합니다.">
+<meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
 <!-- 브랜드 가이드 폰트: Outfit(디스플레이) + Plus Jakarta Sans + Pretendard(본문) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- MAMORU: 한글 본문 서체 Pretendard (Google Fonts 미제공 → jsDelivr) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard-dynamic-subset.css">
+<!-- 모바일 기준 원본 (작업실 46번 · 2026-11-29) -->
+<link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
 <style>
 /* ══════════════════════════════════════════════════════════════
    MAMORU Intro - Brand Guide v1.0 적용
@@ -887,6 +890,31 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
 
 /* 터치 영역 44px · 라벨 11px 하한 (Brand Guide) — 2026-11-15 */
 .b-tag{ font-size:11px; }
+
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══ */
+@media (max-width: 767px) {
+  /* 좌우 여백 24 → 20 (본문 · 히어로 · 퀵네비 같은 시작선) */
+  .container{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .b-hero__inner{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .intro-quicknav{ padding:0 var(--mp-side) !important; }
+  /* 작은 글씨 — 한글 13px · Stone (대비 4.5 이상) */
+  .b-spec dd{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .b-tag small{ font-size:var(--mp-fs-sub); }
+  .intro-quicknav-chip{ color:var(--stone) !important; }
+  .section-label{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .map-text{ color:var(--stone); }
+  .trust-label{ font-size:var(--mp-fs-sub) !important; }   /* 어두운 띠 위 Mist = 대비 4.5 이상 */
+  /* 본문 15px */
+  #problem .problem-desc{ font-size:var(--mp-fs-body) !important; }
+  .value-desc, .tech-feature-content p, .consult-step p{ font-size:var(--mp-fs-body); }
+  /* 비교 틀 — 문제(취소선) 쪽은 흐리게: Warm Gray 는 18px 이상에서만 */
+  #problem .problem-title{ font-size:18px !important; }
+  /* 아이콘 버튼 — 아이콘은 버튼 한가운데 (글 시작선과 무관) */
+  .cta-link{ position:relative; }
+  .cta-link img{ position:absolute; inset:0; margin:auto; }
+  /* 로고 칸 — 테두리를 바깥 자리 없이 그려 사진이 20 선에서 시작 */
+  .story-highlight-image{ border:0 !important; outline:var(--mp-hairline); outline-offset:-1px; }
+}
 </style>
 </head>
 <body>
@@ -953,7 +981,7 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
 </div>
 
 <!-- ══ 섹션 2: 문제 제기 (Cream) ══ -->
-<section class="section" id="problem">
+<section class="section section--problem" id="problem">
   <div class="container">
     <div class="chapter fade-in"><span class="chapter-num">01</span><span class="section-label">Why MAMORU</span></div>
     <h2 class="section-title fade-in">가위시장,<br>이대로 괜찮을까요?</h2>
@@ -1014,7 +1042,7 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
 </section>
 
 <!-- ══ 섹션 4: 핵심 기술력 (Cream) ══ -->
-<section class="section" id="tech">
+<section class="section section--tech" id="tech">
   <div class="container">
     <div class="chapter fade-in"><span class="chapter-num">03</span><span class="section-label">기술력</span></div>
     <h2 class="section-title fade-in">일반 수리가 아닌<br><b>수냉식 복원수리</b></h2>
@@ -1117,7 +1145,7 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
 </section>
 
 <!-- ══ 섹션 7: Our Story (Cream) ══ -->
-<section class="section" id="story">
+<section class="section section--story" id="story">
   <div class="container">
     <div class="chapter fade-in"><span class="chapter-num">05</span><span class="section-label">Our Story</span></div>
 
@@ -1188,7 +1216,7 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
         <!-- 카카오는 외부 링크 → 새 창. 아임웹 내부 페이지(/58·/44)는 iframe이 아니라 '부모'가 이동해야 하므로
              mm.navigateTo(postMessage) + return false 로 iframe 자체 이동을 막는다.
              ⚠️ href와 onclick을 둘 다 살려두면 부모·iframe이 동시에 이동해 iframe 쪽이 404가 난다 -->
-        <a href="https://pf.kakao.com/_KHWNb" target="_blank" rel="noopener" class="btn-primary">편하게 문의하기 <span><img src="./icons/arrow.svg" alt=""></span></a>
+        <a href="https://pf.kakao.com/_KHWNb" target="_blank" rel="noopener" class="btn-primary">편하게 문의하기 <span><img src="./icons/arrow.svg" alt="" aria-hidden="true"></span></a>
         <a href="/58" onclick="mm.navigateTo('/58'); return false;" class="btn-secondary" style="display:none"><!-- 간편진단 미완성 → 임시 숨김(2026-10-23) -->간편 진단 해보기</a>
         <a href="/44" onclick="mm.navigateTo('/44'); return false;" class="btn-secondary">제품들 보러가기</a>
       </div>
@@ -1213,16 +1241,16 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
         <!-- ✏️ 지도 이미지: ./img/location_map.jpg 에 넣으면 자동 표시(안내문 자동 숨김) · 없으면 아래 안내문 유지 -->
         <img class="location-map__img" src="./img/location_map.jpg" alt="마모루 오시는 길 지도" loading="lazy">
         <div class="map-placeholder">
-          <span class="map-icon"><img src="./icons/map.svg" alt=""></span>
+          <span class="map-icon"><img src="./icons/map.svg" alt="" aria-hidden="true"></span>
           <span class="map-text">지도를 클릭하면<br>네이버지도에서 열립니다</span>
         </div>
       </a>
       <div class="location-info fade-in">
-        <h3 class="location-title"><img src="./icons/pin.svg" alt=""> MAMORU</h3>
+        <h3 class="location-title"><img src="./icons/pin.svg" alt="" aria-hidden="true"> MAMORU</h3>
         <p class="location-address">서울특별시 구로구 부광로 88<br>SKV1건물 B동 311호</p>
         <div class="location-buttons">
-          <a href="https://map.kakao.com/link/to/MAMORU,37.4855,126.8974" target="_blank" class="btn-location"><img src="./icons/nav.svg" alt=""> 네비게이션</a>
-          <a href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B5%AC%EB%A1%9C%EA%B5%AC%20%EB%B6%80%EA%B4%91%EB%A1%9C%2088" target="_blank" class="btn-location"><img src="./icons/map.svg" alt=""> 지도에서 보기</a>
+          <a href="https://map.kakao.com/link/to/MAMORU,37.4855,126.8974" target="_blank" class="btn-location"><img src="./icons/nav.svg" alt="" aria-hidden="true"> 네비게이션</a>
+          <a href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B5%AC%EB%A1%9C%EA%B5%AC%20%EB%B6%80%EA%B4%91%EB%A1%9C%2088" target="_blank" class="btn-location"><img src="./icons/map.svg" alt="" aria-hidden="true"> 지도에서 보기</a>
         </div>
       </div>
     </div>

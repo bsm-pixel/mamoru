@@ -15,6 +15,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
 <!-- MAMORU: 한글 본문 서체 Pretendard (Google Fonts 미제공 → jsDelivr) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard-dynamic-subset.css">
+<!-- 카톡·문자 미리보기 그림 + 모바일 기준(작업실 46번 · 2026-11-29) -->
+<meta property="og:title" content="MAMORU 복원수리 접수">
+<meta property="og:description" content="마모루 복원수리 접수 — 방문수거 · 직접발송 · 직접방문(당일수리) 중 편한 방법으로 접수합니다.">
+<meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
+<link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
 
 <style>
 /* ══════════════════════════════════════════════════════════════════════
@@ -1365,6 +1370,41 @@ input[type="text"]:focus, input[type="tel"]:focus, textarea:focus, select:focus{
 
 /* 동의 체크 줄 — 글자 줄 전체가 44px 높이로 눌리게 (2026-11-15) */
 .privacy-check label{ display:flex; align-items:center; min-height:44px; flex:1 1 auto; cursor:pointer; }
+
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══ */
+@media (max-width: 767px) {
+  /* 좌우 여백 16 → 20 (본문 시작선 한 값) */
+  .wrap { padding-left: var(--mp-side); padding-right: var(--mp-side); }
+  /* 성함·연락처 사이 16+20=36 → 20 한 값 */
+  .form-row { gap: 0; }
+  /* 작은 한글 13px 미만 금지 · 보조 글씨 = Stone (대비 4.5 이상) */
+  .segment-btn .seg-sub { font-size: var(--mp-fs-sub); opacity: 1; }
+  .form-hint, .form-sub-hint, .mm-price-hint { font-size: var(--mp-fs-sub); color: var(--stone); }
+  .mm-price-label { color: var(--stone); }
+  .privacy-content { font-size: var(--mp-fs-sub); }
+  .err-msg { font-size: var(--mp-fs-sub); }
+  .pickup-caveat { font-size: var(--mp-fs-sub); }
+  .visit-store-card .store-line .lbl { font-size: var(--mp-fs-sub); color: var(--stone); }
+  #sec-visit .slot-period-label { font-size: var(--mp-fs-sub); color: var(--stone); }
+  #sec-visit .slot-empty { color: var(--stone); }
+  #visit-slot-status span { font-size: var(--mp-fs-sub) !important; opacity: 1 !important; } /* JS가 넣는 인라인 12px·흐림 덮기 */
+  .calendar-weekday { font-size: var(--mp-fs-sub); color: var(--stone); }
+  .calendar-weekday.weekend { color: var(--error); }
+  /* 누르는 곳 44 — 달력 날짜 칸 */
+  .calendar-day { min-height: var(--mp-tap); }
+  .calendar-close, .calendar-nav-btn { width: var(--mp-tap); height: var(--mp-tap); }
+  #sec-visit .slot-btn { min-height: var(--mp-tap); }
+  /* 금액 줄 — 이름 칸 폭을 같게(132) 두고 값은 그 뒤에서 왼쪽 정렬 → 글 길이가 달라도 값 시작선 한 줄 */
+  .mm-price-label { flex: 0 0 var(--mp-num-cell); }
+  .mm-price-value { flex: 1 1 auto; min-width: 0; text-align: left; }
+  /* 동의 체크 — 상자는 20×20 그대로, 줄 전체(44)가 눌리게 */
+  .privacy-check { position: relative; min-height: var(--mp-tap); }
+  .privacy-check label::before { content: ''; position: absolute; inset: 0; }
+  /* 로고 그림 시작선 = 검은 칸 시작선(20). 보이는 심볼 크기 22 그대로(5/32 = 15.625%) */
+  .header-logo-img { width: 100%; height: 100%; padding: 15.625%; }
+  /* 폭 360: 여백이 20으로 넓어져 「05 마모루가위 수량」이 두 줄로 꺾임 → 수량 짝 라벨 16 → 15 (좁은 폭만) */
+  @media (max-width: 380px) { #sec-qty .qty-row > .form-group:nth-child(n) > label { font-size: var(--mp-fs-body); } }
+}
 </style>
 </head>
 <body>
@@ -1426,7 +1466,7 @@ input[type="text"]:focus, input[type="tel"]:focus, textarea:focus, select:focus{
         </div>
       </div>
 
-      <div class="form-divider"></div>
+      <div class="form-divider" aria-hidden="true"></div><!-- 46번: 장식 구분선 -->
 
       <div class="section-title">고객 정보</div>
       <div class="form-row">
@@ -1454,7 +1494,7 @@ input[type="text"]:focus, input[type="tel"]:focus, textarea:focus, select:focus{
         <p class="form-hint">※ 방문수거/수령지에 사용됩니다.</p>
       </div>
 
-      <div class="form-divider"></div>
+      <div class="form-divider" aria-hidden="true"></div><!-- 46번: 장식 구분선 -->
 
       <!-- ═══════════════════════════════════════════════════════════
            [SECTION] 수거일 선택 (커스텀 달력)
@@ -1501,7 +1541,7 @@ input[type="text"]:focus, input[type="tel"]:focus, textarea:focus, select:focus{
         <div id="err-visit" class="err-msg">방문 시간을 선택해주세요</div>
       </div>
 
-      <div class="form-divider"></div>
+      <div class="form-divider" aria-hidden="true"></div><!-- 46번: 장식 구분선 -->
 
       <!-- 가위 수량 영역 — 직접방문 모드 시 #visit-qty-host 안으로 동적 이동 (JS) -->
       <div id="sec-qty">
@@ -1546,15 +1586,15 @@ input[type="text"]:focus, input[type="tel"]:focus, textarea:focus, select:focus{
         <p class="mm-price-hint">※ 실제 금액은 검수 후 확정됩니다.</p>
       </div>
 
-      <div class="form-divider"></div>
+      <div class="form-divider" aria-hidden="true"></div><!-- 46번: 장식 구분선 -->
 
-      <div class="form-group">
+      <div class="form-group mm-memo-group"><!-- 46번: 섹션 구분용 클래스(스타일·동작 영향 없음) -->
         <label>불편사항 또는 요청사항 기재</label>
         <span class="form-sub-hint">(적지 않으시더라도 꼼꼼하게 검수하여 진행해드립니다)</span>
         <textarea id="memo" placeholder="예: 모발이 밀려요, 부품이 빠져있어요"></textarea>
       </div>
 
-      <div class="form-divider"></div>
+      <div class="form-divider" aria-hidden="true"></div><!-- 46번: 장식 구분선 -->
 
       <div class="privacy-box">
         <h4>개인정보 수집 및 이용 동의 *</h4>

@@ -9,6 +9,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- MAMORU: 한글 본문 서체 Pretendard (Google Fonts 미제공 → jsDelivr) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard-dynamic-subset.css">
+<link rel="stylesheet" href="../brand/css/mamoru-page-standard.css"><!-- 모바일 기준 변수 (작업실 46번) -->
+<meta property="og:title" content="고객 후기 | MAMORU">
+<meta property="og:description" content="마모루를 경험한 분들의 솔직한 이야기">
+<meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
 <style>
 /* ══════════════════════════════════════════════════════════════
    MAMORU 고객 후기 페이지 — Brand Guide v1.0 (Monochrome)
@@ -782,6 +786,51 @@ img { display: block; max-width: 100%; }
 .b-hero .mm-rv-header__desc{ animation:b-rise .8s .15s cubic-bezier(.2,.7,.2,1) both; }
 .b-hero__word{ animation:b-rise .9s .25s cubic-bezier(.2,.7,.2,1) both; }
 @media (prefers-reduced-motion: reduce){ .b-hero *, .b-hero__word{ animation:none !important; } }
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══
+   PC(768 이상) 무변경. 후기 공통 블록(위)은 3파일 동일 규칙이라 손대지 않고 여기서 모바일만 덮는다. */
+@media (max-width: 767px) {
+  /* 시작선 20 — 요약·인기태그·탭·카드 그리드 */
+  .mm-rv-summary{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  .mm-rv-poptags{ padding:0 var(--mp-side) !important; margin-top:var(--mp-gap-20) !important; }
+  .mm-rv-tabs{ width:calc(100% - var(--mp-side) * 2); }
+  .mm-rv-tab:first-child{ padding-left:0 !important; }
+  .mm-rv-tab--active:first-child::after{ left:0; }
+  .mm-rv-grid{ padding-left:var(--mp-side); padding-right:var(--mp-side); }
+  /* 탭 — 안 고른 탭도 Stone(대비 4.5↑), 고른 탭은 굵기+밑줄로 구분 */
+  .mm-rv-tab, .mm-tab-count{ color:var(--stone) !important; }
+  .mm-rv-tab--active, .mm-rv-tab--active .mm-tab-count{ color:var(--void) !important; }
+  /* 요약 숫자 — 13px Stone, 같은 폭 칸(세로선 맞춤) */
+  .mm-rv-summary__count{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .mm-rv-bar{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .mm-rv-bar__label{ width:28px; }
+  .mm-rv-bar__pct{ width:44px; }
+  .mm-rv-poptags__lead{ font-size:var(--mp-fs-sub) !important; color:var(--stone) !important; letter-spacing:0; }
+  .mm-rv-poptag{ font-size:var(--mp-fs-sub); }
+  /* 사진 후기 */
+  .mm-rv-photos__count{ font-size:var(--mp-fs-sub); color:var(--stone) !important; }
+  .mm-rv-photos__more small{ font-size:var(--mp-fs-sub); }
+  .mm-rv-photos__item img{ position:absolute; inset:0; } /* 칸을 꽉 채우는 덮개 사진(보이는 모양 동일) */
+  /* 카드 — 사진은 카드 테두리 안쪽 끝까지(상자 속 들여쓰기 제거), 글씨 13px 이상 · Stone */
+  .mm-rv-card__img{ margin:-12px -12px 0; width:calc(100% + 24px); max-width:none; border-radius:0 !important; }
+  .mm-rv-card__meta{ font-size:var(--mp-fs-sub) !important; letter-spacing:0 !important; color:var(--stone) !important; }
+  .mm-rv-card__meta-src{ font-size:inherit; }
+  .mm-rv-card__name{ font-size:var(--mp-fs-body); }
+  .mm-hon{ font-size:var(--mp-fs-sub); color:var(--stone) !important; }
+  .mm-rv-card__store{ font-size:var(--mp-fs-sub); color:var(--stone) !important; }
+  .mm-rv-product{ font-size:var(--mp-fs-sub); }
+  .mm-rv-tag{ font-size:var(--mp-fs-sub) !important; }
+  .mm-rv-tag--more{ color:var(--stone) !important; }
+  .mm-rv-card__text{ font-size:var(--mp-fs-body-min); }
+  .mm-rv-card__date{ font-size:var(--mp-fs-sub) !important; letter-spacing:0 !important; color:var(--stone) !important; }
+  .mm-rv-chip, .mm-rv-best__chip{ font-size:var(--mp-fs-sub) !important; }
+  /* 더보기 — 누르는 높이 44 */
+  .mm-rv-loadmore{ min-height:var(--mp-tap); }
+  /* 모달 · 사진 모아보기 · 확대 — 작은 글씨 13px */
+  .mm-rv-modal__date{ font-size:var(--mp-fs-sub) !important; letter-spacing:0 !important; color:var(--stone) !important; }
+  .mm-rv-allgrid__count{ color:var(--stone); }
+  .mm-rv-allgrid__back{ min-width:var(--mp-tap); min-height:var(--mp-tap); }
+  .mm-lb__cap-chip, .mm-lb__cap-date{ font-size:var(--mp-fs-sub); }
+}
 </style>
 </head>
 <body class="mm-rv-page">

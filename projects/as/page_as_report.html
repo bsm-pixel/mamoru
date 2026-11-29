@@ -6,6 +6,7 @@
   <meta name="format-detection" content="telephone=no">
   <meta property="og:title" content="MAMORU 복원수리내역">
   <meta property="og:description" content="가위 복원수리 결과를 확인하세요">
+  <meta property="og:image" content="https://page.mamoru.kr/projects/brand/img/og-default.png">
   <title>MAMORU 복원수리내역</title>
   <!-- Brand Guide v1.0 Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +14,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- MAMORU: 한글 본문 서체 Pretendard (Google Fonts 미제공 → jsDelivr) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard-dynamic-subset.css">
+  <!-- 모바일 기준 원본 (작업실 46번 · 2026-11-29) -->
+  <link rel="stylesheet" href="../brand/css/mamoru-page-standard.css">
   <style>
     :root {
       --void: #1A1A1A;
@@ -465,6 +468,35 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
 .error-title{ font-weight:900; letter-spacing:-.03em; }
 .error-retry{ border-radius:2px; border-color:var(--void); color:var(--void); font-weight:700; }
 .mm-lb-bar button, .mm-lb-x{ border-radius:2px; }
+
+/* ═══ 모바일 기준 (작업실 46번 · 2026-11-29) — 값은 mamoru-page-standard.css 변수만 ═══ */
+@media (max-width: 767px) {
+  /* 누르는 곳 44 */
+  .action-bar button{ min-height:var(--mp-tap); }
+  .error-retry{ min-height:var(--mp-tap); }
+  /* 저장 안내 — 13px (어두운 띠 위 Mist = 대비 4.5 이상) */
+  .save-hint{ font-size:var(--mp-fs-sub); }
+  /* 표제란 라벨 · 보조 글씨 — 한글 13px · Stone */
+  .customer-info .info-item .label{ font-size:var(--mp-fs-sub); color:var(--stone); letter-spacing:0; }
+  .scissor-summary .total-label{ font-size:var(--mp-fs-sub); letter-spacing:0; }
+  .mm-sc-hint{ font-size:var(--mp-fs-sub); color:var(--stone); }
+  .mm-sc-label, .mm-sc-zoom span, .mm-sc-note b, .card-ment__h{ font-size:var(--mp-fs-sub); letter-spacing:0; }
+  .mm-sc-list small.sub{ color:var(--stone); }
+  .mark-legend .leg{ font-size:var(--mp-fs-sub); }
+  .mark-none, .no-comment, .loading-text, .error-msg, .mm-sc-nophoto{ color:var(--stone); }
+  /* 「/ 02」 — 흐린 글씨는 18px 이상에서만 Warm Gray */
+  .mm-sc-index i{ font-size:18px; color:var(--warm-gray); }
+  /* 앞뒤 화살표 — 꺼진 상태에서도 알아보게 18px */
+  .mm-sc-nav button{ font-size:18px; }
+  /* 비용 — 금액은 폭이 같은 칸 안에서 왼쪽 정렬(세로선 맞춤) · 라벨 15px Stone */
+  .cost-row{ display:grid; grid-template-columns:1fr minmax(var(--mp-num-cell), max-content); column-gap:var(--mp-gap-16); font-size:var(--mp-fs-body); }
+  .cost-row .label{ color:var(--stone); }
+  .cost-row .value{ justify-self:start; white-space:nowrap; }
+  /* 연락처 — 줄마다 누르는 곳 44 */
+  .footer .contact{ display:flex; flex-direction:column; align-items:flex-start; font-size:var(--mp-fs-sub); }
+  .footer .contact br{ display:none; }   /* 줄바꿈은 세로 배치가 대신한다 */
+  .footer .contact a{ display:inline-flex; align-items:center; min-height:var(--mp-tap); padding:0; border-bottom:0; text-decoration:underline; text-decoration-color:var(--stone); text-underline-offset:4px; }
+}
 </style>
 </head>
 <body>
@@ -546,15 +578,15 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
 
         <!-- 점검 결과 -->
         <!-- 2026-11-27 제목 그림문자 삭제(01과 같은 모양) · 번호는 data-no 를 renumberSections() 가 보이는 것만 순서대로 매긴다 -->
-        <div class="section-title" id="scissor-title" data-no="01">진행 전 상태 CHECK</div>
+        <div class="section-title sec-cards" id="scissor-title" data-no="01">진행 전 상태 CHECK</div>
         <div id="scissor-cards"></div>
 
         <!-- 진행내역 — 적은 안내가 없으면 제목까지 숨긴다(눌러도 아무것도 없는 큰 제목이 오해를 부름) -->
-        <div class="section-title" id="comments-title" data-no="02">진행내역&amp;참고사항</div>
+        <div class="section-title sec-comments" id="comments-title" data-no="02">진행내역&amp;참고사항</div>
         <div id="comments-area"></div>
 
         <!-- 비용 -->
-        <div class="section-title" data-no="03">비용 안내</div>
+        <div class="section-title sec-cost" data-no="03">비용 안내</div>
         <div class="cost-section" id="cost-section"></div>
       </div>
 
@@ -872,8 +904,8 @@ body{ word-break:keep-all; overflow-wrap:break-word; }
       }
       var wounds = s.wounds || [];
       if (wounds.length) {
-        if ((s.views || []).length) h += '<div class="mm-sc-label">상처 위치</div><div class="mm-sc-figs" data-fig="' + n + '"></div>';
-        h += '<ul class="mm-sc-list">' + wounds.map(function (w) {
+        if ((s.views || []).length) h += '<div class="mm-sc-label">상처 위치</div><div class="mm-sc-figs" data-fig="' + n + '" data-mp-color-ok></div>';
+        h += '<ul class="mm-sc-list" data-mp-color-ok>' + wounds.map(function (w) {
           return '<li><i class="mm-sc-sw" style="background:' + escapeHtml(w.color) + '"></i><div><b>' + escapeHtml(w.title) + '</b>' +
             (w.desc || []).map(function (t, k) { return '<small' + (k ? ' class="sub"' : '') + '>' + escapeHtml(t) + '</small>'; }).join('') + '</div></li>';
         }).join('') + '</ul>';
