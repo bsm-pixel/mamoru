@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { errMsg } from '@/lib/utils/err';
 import { phoneError, emailError } from '@/lib/utils/validate';
+import { tradeTotals } from '@/lib/customer/trade-totals';
 
 /** GET /api/customers/[id] — 고객 상세 (판매내역 포함) */
 export async function GET(
@@ -17,7 +18,7 @@ export async function GET(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = supabase as any;
 
-    const [customerRes, salesRes, contractsRes, consultationsRes, repairsRes, ordersRes, salesAllRes] = await Promise.all([
+    const [customerRes, salesRes, contractsRes, consultationsRes, repairsRes, ordersRes, salesAllRes, repairsAllRes, ordersAllRes, deliveriesAllRes] = await Promise.all([
       db.from('customers').select('*').eq('id', id).single(),
       db.from('offline_sales')
         .select('id, sale_number, sale_date, total_amount, paid_amount, payment_method, payment_status, cancelled_at, returned_at')
@@ -50,9 +51,19 @@ export async function GET(
       db.from('offline_sales')
         .select('paid_amount, sale_date, cancelled_at, returned_at')
         .eq('customer_id', id),
+      // 2026-11-30 거래 합계 전용 — 복원수리·아임웹 주문·납품도 센다(복원수리만 맡긴 고객이 「판매 0건 · 0원」으로 보이던 문제)
+      db.from('repairs').select('status, total_amount, paid_at').eq('customer_id', id),
+      db.from('orders').select('status, paid_amount').eq('customer_id', id),
+      db.from('deliveries').select('status, paid_amount, cancelled_at').eq('customer_id', id),
     ]);
 
     if (customerRes.error) throw customerRes.error;
+    const trade = tradeTotals({
+      sales: salesAllRes.data || [],
+      repairs: repairsAllRes.data || [],
+      orders: ordersAllRes.data || [],
+      deliveries: deliveriesAllRes.data || [],
+    });
 
     // 판매 합계 계산
     //   2026-11-15 취소한 판매가 「판매 N건 · 매출」에 그대로 세던 문제 — 조회에 cancelled_at 이 빠져 걸러지지 않았다.
@@ -76,6 +87,7 @@ export async function GET(
         totalSales: activeSales.length,
         totalSalesAmount,
         lastSaleDate,
+        trade, // 판매·복원수리·주문·납품 합계 (표시용. 등급은 위 판매 기준 그대로)
       },
     });
   } catch (err) {

@@ -190,6 +190,22 @@ async function pcChecks(browser) {
     if (left.dialog || left.ask) fail('빠른 찾기 — 글자를 넣은 뒤 Esc', left.ask ? '"버릴까요?"를 물음' : '창이 남아 있음'); else ok('빠른 찾기 — 글자를 넣은 뒤에도 Esc 한 번으로 닫힘');
   }
 
+  // 고객 「총구매」·「거래 합계」 (2026-11-30) — 전엔 total_spent 칸을 아무도 안 채워 모두 「—」, 상세는 판매만 셌다
+  await open(page, '/customers');
+  try { await page.waitForFunction(() => /점검고객가/.test(document.body.innerText), { timeout: 15000 }); } catch { /* 아래에서 실패로 */ }
+  const spent = await page.evaluate(() => {
+    const el = Array.from(document.querySelectorAll('span, p')).find((e) => e.textContent?.trim() === '점검고객가');
+    const row = el?.closest('tr, [role=row], [data-row], button, a, li') || el?.parentElement?.parentElement?.parentElement;
+    return row ? row.textContent || '' : null;
+  });
+  if (spent === null) fail('고객 목록 — 총구매', '점검고객가 줄을 못 찾음');
+  else if (!/\d{1,3}(,\d{3})+/.test(spent)) fail('고객 목록 — 총구매', `금액이 안 보임: ${spent.slice(0, 80)}`);
+  else ok('고객 목록 — 총구매에 거래 합계가 보임');
+  await page.evaluate(() => { const el = Array.from(document.querySelectorAll('span, p')).find((e) => e.textContent?.trim() === '점검고객가'); (el?.closest('tr, [role=row], button, a, li') || el)?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  let tradeCard = false;
+  try { await page.waitForFunction(() => /거래 합계/.test(document.body.innerText) && /복원수리 1/.test(document.body.innerText), { timeout: 10000 }); tradeCard = true; } catch { /* 아래 실패 */ }
+  if (tradeCard) ok('고객 상세 — 「거래 합계」와 판매·복원수리 건수가 보임'); else fail('고객 상세 — 거래 합계', '「거래 합계」 또는 「복원수리 1」이 안 보임');
+
   // ③ 계약서 유의사항 — 두 화면이 같은 문구
   const need = ['받으신 날부터 5일 이내에는 교환·반품이 가능합니다', '문구 각인이 진행된 제품', '5일이 지난 뒤에는 교환·환불이 어렵습니다'];
   for (const url of ['/contracts/new', '/contract']) {

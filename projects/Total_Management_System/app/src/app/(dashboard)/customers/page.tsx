@@ -49,6 +49,11 @@ const FILTER_TYPES = [
 ];
 
 /** PC 그리드 컬럼: 고객·유형·연락처·업체·유입·총구매·미수금 (CustomerRow와 동일 필드) */
+/** 2026-11-30 총구매 = 판매·복원수리·아임웹·납품 합계(API trade_total). 옛 total_spent 칸은 아무도 채우지 않아 늘 0이었다 */
+function spentOf(c: Customer): number {
+  return (c as Customer & { trade_total?: number }).trade_total ?? c.total_spent ?? 0;
+}
+
 const CUSTOMER_COLUMNS: GridColumn<Customer>[] = [
   {
     key: 'name', label: '고객',
@@ -65,7 +70,7 @@ const CUSTOMER_COLUMNS: GridColumn<Customer>[] = [
   { key: 'phone', label: '연락처', render: (c) => <span className="text-neutral-600 tabular-nums">{c.phone ? formatPhone(c.phone) : '—'}</span> },
   { key: 'company', label: '업체/매장', render: (c) => <span className="text-neutral-500 truncate">{c.company_name || '—'}</span> },
   { key: 'source', label: '유입', minor: true, render: (c) => <span className="text-neutral-400 text-xs">{SOURCE_LABEL[c.source] || c.source || '—'}</span> },
-  { key: 'spent', label: '총구매', align: 'right', render: (c) => <span className="font-semibold tabular-nums text-indigo-black">{c.total_spent > 0 ? formatKRW(c.total_spent) : '—'}</span> },
+  { key: 'spent', label: '총구매', align: 'right', render: (c) => <span className="font-semibold tabular-nums text-indigo-black">{spentOf(c) > 0 ? formatKRW(spentOf(c)) : '—'}</span> },
   { key: 'outstanding', label: '미수금', align: 'right', render: (c) => (c.outstanding_balance > 0 ? <span className="font-bold tabular-nums text-red-500">{formatKRW(c.outstanding_balance)}</span> : <span className="text-neutral-300">—</span>) },
 ];
 
@@ -334,8 +339,8 @@ function CustomerRow({ customer, note, isSelected, onClick, actTypes, addressHit
         <NotePreview note={note} className="mt-1" />
       </div>
       <div className="text-right shrink-0">
-        {c.total_spent > 0 && (
-          <p className="text-sm font-bold">{formatKRW(c.total_spent)}</p>
+        {spentOf(c) > 0 && (
+          <p className="text-sm font-bold">{formatKRW(spentOf(c))}</p>
         )}
         {c.outstanding_balance > 0 && (
           <p className="text-xs text-red-500 font-semibold">미수 {formatKRW(c.outstanding_balance)}</p>

@@ -3,6 +3,7 @@
 import { useCustomer } from '@/hooks/use-customers';
 import { formatKRW, formatDate, formatPhone, CONSULTATION_TYPE_LABEL } from '@/lib/utils/format';
 import { activitySuffix } from '@/lib/customer/display';
+import { tradeBreakdown } from '@/lib/customer/trade-totals';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { X, ShoppingBag, FileSignature, MessageSquare, Wrench, Copy, ExternalLink, Globe } from 'lucide-react';
@@ -104,13 +105,15 @@ export function CustomerQuickModal({ customerId, open, onClose }: Props) {
 
                 {/* 요약 */}
                 <div className="grid grid-cols-3 gap-2">
+                  {/* 2026-11-30 고객 상세와 같은 기준 — 판매·복원수리·아임웹·납품 합계 (등급은 판매 기준 그대로) */}
                   <div className="bg-neutral-50 rounded-lg p-2 text-center">
-                    <p className="text-[10px] text-neutral-500">판매</p>
-                    <p className="text-sm font-bold">{summary.totalSales}건</p>
+                    <p className="text-[10px] text-neutral-500">거래</p>
+                    <p className="text-sm font-bold">{summary.trade ? summary.trade.totalCount : summary.totalSales}건</p>
+                    {summary.trade && <p className="text-[10px] text-neutral-400 truncate">{tradeBreakdown(summary.trade)}</p>}
                   </div>
                   <div className="bg-neutral-50 rounded-lg p-2 text-center">
-                    <p className="text-[10px] text-neutral-500">총액</p>
-                    <p className="text-sm font-bold">{formatKRW(summary.totalSalesAmount)}</p>
+                    <p className="text-[10px] text-neutral-500">거래 합계</p>
+                    <p className="text-sm font-bold">{formatKRW(summary.trade ? summary.trade.totalAmount : summary.totalSalesAmount)}</p>
                   </div>
                   <div className="bg-neutral-50 rounded-lg p-2 text-center">
                     <p className="text-[10px] text-neutral-500">미수금</p>

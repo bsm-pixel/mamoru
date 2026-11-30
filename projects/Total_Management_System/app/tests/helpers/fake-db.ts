@@ -111,6 +111,13 @@ class Query implements PromiseLike<any> {
   or(expr: string) {
     const parts = expr.split(',').map((s) => s.trim()).filter(Boolean);
     const tests = parts.map((p) => {
+      // 배열 칸이 값을 「안 품는다」 — tags.not.cs.{숨김} (고객 숨김 거르기, 2026-11-30 고객 목록 시험용)
+      const ncs = /^([a-z_0-9]+)\.not\.cs\.\{(.*)\}$/i.exec(p);
+      if (ncs) {
+        const [, c, raw] = ncs;
+        const need = raw.split(',').map((s) => s.trim().replace(/^"|"$/g, '')).filter(Boolean);
+        return (r: Row) => !(Array.isArray(r[c]) && need.every((x) => (r[c] as unknown[]).includes(x)));
+      }
       const m = /^([a-z_0-9]+)\.(eq|neq|is|ilike|like|gt|gte|lt|lte)\.(.*)$/i.exec(p);
       if (!m) throw new Error(`가짜 저장소: or("${p}") 미지원 — ${this.table}`);
       const [, c, op, raw] = m;

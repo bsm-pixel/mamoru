@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Customer } from '@/lib/supabase/types';
+import type { TradeTotals } from '@/lib/customer/trade-totals';
 import toast from 'react-hot-toast';
 
 export interface CustomerResult {
@@ -59,7 +60,8 @@ export function useCustomers(filters?: {
 
       const res = await fetch(`/api/customers?${params}`);
       if (!res.ok) throw new Error(await res.text());
-      return res.json() as Promise<{ customers: Customer[]; total: number }>;
+      // trade_total·trade_count: 2026-11-30 판매·복원수리·아임웹·납품 합계(목록 「총구매」). 계산 실패 시 없음
+      return res.json() as Promise<{ customers: Array<Customer & { trade_total?: number; trade_count?: number }>; total: number }>;
     },
   });
 }
@@ -115,6 +117,8 @@ export function useCustomer(id: string) {
         summary: {
           totalSales: number;
           totalSalesAmount: number;
+          /** 2026-11-30 판매·복원수리·주문·납품 합계 (표시용) */
+          trade?: TradeTotals;
         };
       }>;
     },

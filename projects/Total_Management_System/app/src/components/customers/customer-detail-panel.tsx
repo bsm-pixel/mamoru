@@ -12,6 +12,7 @@ import { useCustomer, useUpdateCustomer } from '@/hooks/use-customers';
 import { useCustomerManualInvoices } from '@/hooks/use-manual-invoices';
 import { formatKRW, formatDate, formatPhone, ORDER_STATUS_LABEL, CUSTOMER_TYPE_COLOR, CONSULTATION_TYPE_LABEL, formatDateFull } from '@/lib/utils/format';
 import { activitySuffix } from '@/lib/customer/display';
+import { tradeBreakdown } from '@/lib/customer/trade-totals';
 import {
   ShoppingBag, FileSignature, MessageSquare, Wrench, Pencil, Truck, Copy, Merge, Package,
 } from 'lucide-react';
@@ -279,13 +280,15 @@ export function CustomerDetailPanel({ customerId, hideDetailLink, onDeleted }: P
 
       {/* 요약 카드 */}
       <div className="grid grid-cols-3 gap-2">
+        {/* 2026-11-30 판매만 세던 것 → 판매·복원수리·아임웹·납품 합계 (등급은 판매 기준 그대로) */}
         <div className="rounded-lg bg-neutral-50 px-3 py-2">
-          <p className="text-[11px] text-neutral-500">판매</p>
-          <p className="text-sm font-bold">{summary.totalSales}건</p>
+          <p className="text-[11px] text-neutral-500">거래</p>
+          <p className="text-sm font-bold">{summary.trade ? summary.trade.totalCount : summary.totalSales}건</p>
+          {summary.trade && <p className="text-[10.5px] text-neutral-400 truncate">{tradeBreakdown(summary.trade)}</p>}
         </div>
         <div className="rounded-lg bg-neutral-50 px-3 py-2">
-          <p className="text-[11px] text-neutral-500">매출</p>
-          <p className="text-sm font-bold">{formatKRW(summary.totalSalesAmount)}</p>
+          <p className="text-[11px] text-neutral-500">거래 합계</p>
+          <p className="text-sm font-bold">{formatKRW(summary.trade ? summary.trade.totalAmount : summary.totalSalesAmount)}</p>
         </div>
         <div className="rounded-lg bg-neutral-50 px-3 py-2">
           <p className="text-[11px] text-neutral-500">미수금</p>

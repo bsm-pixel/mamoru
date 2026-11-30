@@ -4,6 +4,7 @@ import { errMsg } from '@/lib/utils/err';
 import { phoneError, emailError } from '@/lib/utils/validate';
 import { HIDDEN_TAG, NOT_HIDDEN_FILTER } from '@/lib/customer/hidden';
 import { customerSearchOr } from '@/lib/customer/search-filter';
+import { tradeTotalsByCustomer, type TradeTotals } from '@/lib/customer/trade-totals';
 
 /** GET /api/customers — 고객 목록 (검색/필터/페이징) */
 export async function GET(req: NextRequest) {
@@ -47,7 +48,25 @@ export async function GET(req: NextRequest) {
     const { data, count, error } = await query;
     if (error) throw error;
 
-    return NextResponse.json({ customers: data || [], total: count || 0 });
+    // 2026-11-30 「총구매」 — customers.total_spent 는 아무도 채우지 않는 칸이라 모두 「—」였다.
+    //   이 쪽(최대 limit 명)의 판매·복원수리·아임웹 주문·납품을 모아 고객 상세와 같은 기준으로 계산해 trade_total 로 붙인다
+    const rows = (data || []) as Array<{ id: string }>;
+    const ids = rows.map((c) => c.id);
+    let byId: Record<string, TradeTotals> = {};
+    if (ids.length > 0 && customerType !== 'supplier') { // 매입처 목록은 매입 화면이 따로 셈
+      const [s, r, o, d] = await Promise.all([
+        db.from('offline_sales').select('customer_id, paid_amount, cancelled_at, returned_at').in('customer_id', ids),
+        db.from('repairs').select('customer_id, status, total_amount, paid_at').in('customer_id', ids),
+        db.from('orders').select('customer_id, status, paid_amount').in('customer_id', ids),
+        db.from('deliveries').select('customer_id, status, paid_amount, cancelled_at').in('customer_id', ids),
+      ]);
+      const firstErr = s.error || r.error || o.error || d.error;
+      if (firstErr) console.error('[customers] 거래 합계 조회 실패 — 총구매 칸은 비워 보냄', firstErr);
+      else byId = tradeTotalsByCustomer(ids, { sales: s.data || [], repairs: r.data || [], orders: o.data || [], deliveries: d.data || [] });
+    }
+    const customers = rows.map((c) => (byId[c.id] ? { ...c, trade_total: byId[c.id].totalAmount, trade_count: byId[c.id].totalCount } : c));
+
+    return NextResponse.json({ customers, total: count || 0 });
   } catch (err) {
     return NextResponse.json({ error: errMsg(err) }, { status: 500 });
   }
