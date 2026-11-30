@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { sendNotification } from '@/lib/notification/make-webhook';
 import { errMsg } from '@/lib/utils/err';
+import { syncRepairToCalendar } from '@/lib/google/repair-calendar-sync';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -79,6 +80,10 @@ export async function POST(req: NextRequest) {
     if (updErr) {
       return NextResponse.json({ ok: false, error: '변경 처리 실패' }, { status: 500, headers: CORS_HEADERS });
     }
+
+    // 2026-11-30: 구글 캘린더 일정도 새 날짜·시간으로 옮긴다 — 고객 셀프 변경은 달력에 옛 시간이 남던 문제
+    //   sync 는 내부에서 오류를 삼킨다(변경은 이미 완료)
+    await syncRepairToCalendar(r.id);
 
     // 변경 안내 알림톡 (검수 통과 후 실제 발송 — 미등록이면 try/catch로 무시)
     try {

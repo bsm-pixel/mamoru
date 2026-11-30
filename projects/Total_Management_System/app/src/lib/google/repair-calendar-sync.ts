@@ -56,7 +56,10 @@ export async function syncRepairToCalendar(repairId: string): Promise<void> {
     // 1) 삭제 대상 (cancelled) — 이벤트 있으면 삭제
     if (DELETE_STATES.has(currentStatus)) {
       if (eventId) {
-        await deleteCalendarEvent({ eventId });
+        const del = await deleteCalendarEvent({ eventId });
+        // 2026-11-30: 지우기 실패(구글 연결 끊김 등)면 id 를 남겨 둔다 — 비우면 달력엔 남았는데 다시 지울 길이 없어짐
+        //   (매시 보정 크론 repair-calendar-backfill 이 다시 시도)
+        if (!del.ok) return;
         await dbAny
           .from('repairs')
           .update({ google_event_id: null, google_event_updated_at: new Date().toISOString() })

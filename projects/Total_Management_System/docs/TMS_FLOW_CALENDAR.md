@@ -27,6 +27,19 @@
 - 이벤트 id 보관: `system_settings.calendar.shipping_todo_events` = `{"sale:<id>":"<eventId>"}` (마이그레이션 없이 가동)
 - 수동: `?dry=1` 대상만 · `?force=1` 시각 무시 생성 · `?asOf=YYYY-MM-DD` 기준일 대체
 
+## 2.5 복원수리 직접방문 — 취소·일정변경 반영 경로 (2026-11-30)
+
+| 바꾸는 곳 | 달력 |
+|---|---|
+| 관리자 상태·시간 변경 `PATCH /api/repair/[id]` | `after(syncRepairToCalendar)` — 취소면 지움 |
+| 고객 셀프 취소 `repair/public/cancel` | `syncRepairToCalendar` (11-30 추가 — 빠져서 취소 예약이 달력에 남았던 사고) |
+| 고객 셀프 일정변경 `repair/public/resched` | `syncRepairToCalendar` (11-30 추가 — 옛 시간에 머물던 빈틈) |
+| 삭제 `DELETE /api/repair/[id]` | 지운 뒤 행 삭제 |
+| **안전망** 크론 `/api/cron/repair-calendar-backfill` 매시 | ① 예정인데 일정 없는 건 → 다시 올림 ② **취소인데 일정 남은 건 → 지움** |
+
+- 지우기에 실패하면(구글 연결 끊김 등) `google_event_id`를 **비우지 않는다** → 크론이 다음 시간에 다시 지운다 (상담 `calendar-sync.ts`도 같음)
+- 시험: `tests/unit/calendar-sync-paths.test.ts` — 공개 취소·변경 경로가 동기화를 부르는지, 실패 시 id를 남기는지
+
 ## 3. 형식 규칙 (event-formatter.ts = SSOT)
 
 제목 `종류 · 이름 · 핵심하나` — 전화번호는 제목에서 뺀다(잘림). 확인 필요한 상태만 `[변경요청]` 접두.

@@ -45,5 +45,24 @@ export async function GET(request: NextRequest) {
 
   const healed = results.filter((x) => x.synced).length;
   if (targets.length > 0) console.log(`[repair-calendar-backfill] 점검 ${targets.length}건 / 복구 ${healed}건`, results);
-  return NextResponse.json({ checked: targets.length, healed, results });
+
+  // 2026-11-30 안전망: 취소됐는데 달력 일정이 남은 직접방문 건 → sync 가 일정을 지우고 google_event_id 를 비운다
+  //   (고객 셀프 취소 경로에 지우기가 빠져 달력에 남았던 사고. 어느 경로로 취소돼도 1시간 안에 정리)
+  const { data: stale, error: staleErr } = await db
+    .from('repairs')
+    .select('id, as_id')
+    .eq('proceed_type', '직접방문')
+    .eq('status', 'cancelled')
+    .not('google_event_id', 'is', null);
+  if (staleErr) return NextResponse.json({ error: String(staleErr) }, { status: 500 });
+
+  const removed: Array<{ as_id: string; cleared: boolean }> = [];
+  for (const r of (stale || []) as Array<{ id: string; as_id: string }>) {
+    await syncRepairToCalendar(r.id); // 내부에서 예외 삼킴
+    const { data: after } = await db.from('repairs').select('google_event_id').eq('id', r.id).single();
+    removed.push({ as_id: r.as_id, cleared: !after?.google_event_id });
+  }
+  if (removed.length > 0) console.log(`[repair-calendar-backfill] 취소건 달력 정리 ${removed.length}건`, removed);
+
+  return NextResponse.json({ checked: targets.length, healed, results, cancelledCleanup: removed });
 }

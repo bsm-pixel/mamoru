@@ -49,7 +49,9 @@ export async function syncConsultationToCalendar(consultationId: string): Promis
     // 1) 숨김 상태 — 이미 이벤트 있으면 삭제
     if (HIDDEN_STATES.has(currentStatus)) {
       if (eventId) {
-        await deleteCalendarEvent({ eventId });
+        const del = await deleteCalendarEvent({ eventId });
+        // 2026-11-30: 지우기 실패(구글 연결 끊김 등)면 id 를 남겨 둔다 — 비우면 달력에 남은 일정을 다시 지울 길이 없어짐
+        if (!del.ok) return;
         await dbAny
           .from('consultations')
           .update({ google_event_id: null, google_event_updated_at: new Date().toISOString() })
@@ -61,7 +63,9 @@ export async function syncConsultationToCalendar(consultationId: string): Promis
     // 2) 삭제 대상 상태 (cancelled / on_hold)
     if (DELETE_STATES.has(currentStatus)) {
       if (eventId) {
-        await deleteCalendarEvent({ eventId });
+        const del = await deleteCalendarEvent({ eventId });
+        // 2026-11-30: 지우기 실패(구글 연결 끊김 등)면 id 를 남겨 둔다 — 비우면 달력에 남은 일정을 다시 지울 길이 없어짐
+        if (!del.ok) return;
         await dbAny
           .from('consultations')
           .update({ google_event_id: null, google_event_updated_at: new Date().toISOString() })
