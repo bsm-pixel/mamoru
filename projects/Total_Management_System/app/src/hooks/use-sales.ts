@@ -967,6 +967,9 @@ export function useMarkSaleDelivered() {
       toast.success(mode === 'pickup' ? (handed > 0 ? `고객 수령 완료 — 함께 맡은 가위 ${handed}건도 전달 완료` : '고객 수령 완료 처리되었습니다') : '배송완료 처리되었습니다');
       queryClient.invalidateQueries({ queryKey: ['sale', id] });
       queryClient.invalidateQueries({ queryKey: ['sales'] });
+      // 2026-11-30 후기 요청 알림톡은 서버가 응답을 돌려준 뒤(after) 1초쯤 늦게 보내고 「보낸 시각」을 적는다.
+      //   바로 다시 읽으면 아직 비어 있어 화면이 「후기 요청」(안 보낸 것)으로 남았다 → 조금 뒤 한 번 더 읽는다
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ['sale', id] }), 4000);
       if (handed > 0) {
         // 수리 건 상태가 같이 바뀌었다 — 복원수리 목록 · 탭 숫자 · 상세 · 판매 상세의 「함께 맡은 가위」
         queryClient.invalidateQueries({ queryKey: ['repairs'] });

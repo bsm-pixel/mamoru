@@ -23,7 +23,7 @@ import { Star, MessageCircle, CheckCircle2, Send, Info, Clock } from 'lucide-rea
 import toast from 'react-hot-toast';
 import { ReviewRequestModal } from '@/components/sales/review-request-modal';
 import type { ReviewSource } from '@/lib/notification/review-request';
-import { formatDate as fmtDate } from '@/lib/utils/format';
+import { formatDate as fmtDate, formatDateTimeShort } from '@/lib/utils/format';
 import { confirmAsk } from '@/components/ui/confirm-ask';
 
 interface RelatedActivity {
@@ -334,6 +334,13 @@ export function ReviewManagementCard({
       setShowRequestModal(true);
       return;
     }
+    // 2026-11-30 이미 보낸 건을 다시 보낼 때는 한 번 묻는다 — 전엔 누르면 바로 같은 알림톡이 또 나갔다
+    if (requestSentAt) {
+      const ok = await confirmAsk(`후기 요청은 ${formatDateTimeShort(requestSentAt)}에 이미 보냈습니다.
+
+고객에게 같은 알림톡을 한 번 더 보낼까요?`);
+      if (!ok) return;
+    }
     // 자동발송 ON → 토글+칩 선택값 그대로 즉시 발송 (IA: SSOT 일관)
     setTogglingPromise(true);
     try {
@@ -434,6 +441,13 @@ export function ReviewManagementCard({
             </div>
           )}
 
+          {/* 2026-11-30 보낸 뒤엔 「후기 요청 보냄 시각」을 글로 보이고, 버튼은 흐린 「다시 보내기」로 — 전엔 검은 버튼이 그대로라 안 보낸 줄 알았다 */}
+          {requestSentAt && !autoSendPending && (
+            <span className="flex items-center gap-1 text-[11px] text-neutral-500" title={`후기 요청 알림톡 보낸 시각: ${formatDateTimeShort(requestSentAt)}`}>
+              <CheckCircle2 size={11} />
+              후기 요청 보냄 {formatDateTimeShort(requestSentAt)}
+            </span>
+          )}
           {/* 후기 요청 작은 버튼 — 자동발송 ON 이면 모달 없이 즉시 발송, OFF 면 모달 */}
           <button
             type="button"
@@ -442,19 +456,21 @@ export function ReviewManagementCard({
             title={
               autoSendPending
                 ? '배송완료 자동 감지 시 자동 발송 예정 (ALPS cron 1시간마다)'
-                : requestSentAt ? `최근 발송: ${formatDate(requestSentAt)}` : '후기 요청 알림톡 발송'
+                : requestSentAt ? '같은 후기 요청 알림톡을 한 번 더 보냅니다' : '후기 요청 알림톡 발송'
             }
             className={`flex items-center gap-1 text-[11px] px-2 py-1 rounded-md transition ${
               autoSendPending
                 ? 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
-                : 'bg-indigo-black text-cream hover:bg-indigo-black/85'
+                : requestSentAt
+                  ? 'bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50'
+                  : 'bg-indigo-black text-cream hover:bg-indigo-black/85'
             }`}
           >
             {autoSendPending ? <Clock size={10} /> : <Send size={10} />}
             <span>
               {autoSendPending
                 ? '자동 발송 예정'
-                : requestSentAt ? '재발송' : '후기 요청'}
+                : requestSentAt ? '다시 보내기' : '후기 요청'}
             </span>
           </button>
         </div>
@@ -565,17 +581,19 @@ export function ReviewManagementCard({
           type="button"
           onClick={handleRequestClick}
           disabled={togglingPromise}
-          className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800 transition disabled:opacity-50"
+          className={`w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold transition disabled:opacity-50 ${
+            requestSentAt ? 'bg-white text-neutral-700 border border-neutral-300 hover:bg-neutral-50' : 'bg-stone-900 text-white hover:bg-stone-800'
+          }`}
         >
           <Send size={13} />
-          {requestSentAt ? '재발송' : '후기 요청 보내기'}
+          {requestSentAt ? '다시 보내기' : '후기 요청 보내기'}
         </button>
 
         {/* 발송 시각 표시 */}
         {requestSentAt && (
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-neutral-500">
             <MessageCircle size={11} />
-            <span>최근 발송 · {formatDate(requestSentAt)}</span>
+            <span>후기 요청 보냄 · {formatDateTimeShort(requestSentAt)}</span>
           </div>
         )}
 

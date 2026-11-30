@@ -61,7 +61,7 @@ const FIXTURES = {
       { id: 'si-check-2', sale_id: 's-check-2', product_id: 'p-check-2', product_name: '점검가위 나', sku: 'CHK-002', quantity: 1, unit_price: 980000, total_price: 980000, category: 'SCI', supply_amount: 890909, vat_amount: 89091 },
     ],
     offline_sales: [
-      { id: 's-check-2', sale_number: 'OS-CHECK-002', customer_id: 'c-check-1', customer_name: '점검고객가', customer_phone: '010-0000-0001', customer_type: 'B2C', sale_date: '2026-11-10', total_amount: 980000, discount_amount: 0, paid_amount: 980000, payment_method: 'card', payment_status: 'paid', delivery_method: 'pickup', invoice_number: null, shipped_at: '2026-11-10T00:00:00Z', delivered_at: '2026-11-10T00:00:00Z', cancelled_at: null, returned_at: null, memo: null, created_at: '2026-11-10T00:00:00Z', updated_at: '2026-11-10T00:00:00Z' },
+      { id: 's-check-2', review_promised_at: '2026-11-10T08:00:00Z', review_promised_type: 'purchase', review_requested_at: '2026-11-10T08:21:51Z', sale_number: 'OS-CHECK-002', customer_id: 'c-check-1', customer_name: '점검고객가', customer_phone: '010-0000-0001', customer_type: 'B2C', sale_date: '2026-11-10', total_amount: 980000, discount_amount: 0, paid_amount: 980000, payment_method: 'card', payment_status: 'paid', delivery_method: 'pickup', invoice_number: null, shipped_at: '2026-11-10T00:00:00Z', delivered_at: '2026-11-10T00:00:00Z', cancelled_at: null, returned_at: null, memo: null, created_at: '2026-11-10T00:00:00Z', updated_at: '2026-11-10T00:00:00Z' },
       { id: 's-check-1', sale_number: 'OS-CHECK-001', customer_id: null, customer_name: '점검판매', customer_phone: '01000000301', customer_type: 'B2C', sale_date: new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10), total_amount: 150000, discount_amount: 0, paid_amount: 150000, payment_method: 'card', payment_status: 'paid', delivery_method: 'pickup', invoice_number: null, shipped_at: null, delivered_at: null, cancelled_at: null, returned_at: null, memo: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
     ],
     // 목록 기능 점검용 (2026-11-21) — 주문 3건(메모 바로 고치기 · Shift 범위 선택) · 반품 1건(5초 되돌리기)
@@ -576,11 +576,36 @@ async function pcChecks(browser) {
             const sent = JSON.parse(req.postData() || '{}');
             if (sent.action !== 'mark_delivered' || sent.mode !== 'pickup') bad.push(`요청이 다름: ${req.postData()}`);
             if (JSON.stringify(sent.repair_ids) !== JSON.stringify(['r-check-2'])) bad.push(`가위 id 가 같이 안 나감: ${req.postData()}`);
+            // 2026-11-30 후기 요청은 서버가 1초쯤 늦게 보낸다 — 몇 초 뒤 판매 상세를 한 번 더 읽어야 「보냄」이 보인다
+            await sleep(2000);
+            // 판매 상세는 표(offline_sales)에서 바로 읽는다
+            const again = await page.waitForRequest((r) => r.url().includes('/offline_sales') && r.url().includes('s-check-1') && r.method() === 'GET', { timeout: 6000 }).catch(() => null);
+            if (!again) bad.push('수령 완료 몇 초 뒤 판매 상세를 다시 읽지 않음(후기 요청 「보냄」이 안 뜸)');
           }
         } catch { bad.push('창에 「함께 맡은 가위도 같이 전달 완료」가 안 보임'); }
       }
     }
     if (bad.length) fail('함께 맡은 가위 — 판매 수령 완료 때 같이 닫기', bad.join(' / ')); else ok('함께 맡은 가위 — 판매 [고객 수령 완료] 한 번으로 가위도 같이 전달 완료');
+  }
+
+  // 후기 요청을 이미 보낸 판매 — 「후기 요청 보냄 시각」이 보이고 버튼은 「다시 보내기」(2026-11-30)
+  await open(page, '/sales');
+  {
+    const bad = [];
+    const row = await page.evaluateHandle(() => { const all = Array.from(document.querySelectorAll('main *')).filter((e) => (e.textContent || '').includes('점검고객가')); return all.find((e) => !Array.from(e.children).some((c) => (c.textContent || '').includes('점검고객가'))); });
+    if (!row.asElement()) bad.push('판매 줄을 못 찾음');
+    else {
+      await row.asElement().click();
+      await sleep(1200);
+      const info = await page.evaluate(() => ({
+        text: document.querySelector('main')?.textContent || '',
+        btns: Array.from(document.querySelectorAll('main button')).map((b) => (b.textContent || '').trim()),
+      }));
+      if (!/후기 요청 보냄/.test(info.text)) bad.push('「후기 요청 보냄」이 안 보임');
+      if (!info.btns.includes('다시 보내기')) bad.push('「다시 보내기」 버튼이 없음');
+      if (info.btns.includes('후기 요청')) bad.push('보낸 건인데 「후기 요청」 버튼이 그대로');
+    }
+    if (bad.length) fail('후기 요청 보낸 판매 — 보낸 시각 · 다시 보내기', bad.join(' / ')); else ok('후기 요청 보낸 판매 — 「후기 요청 보냄」 시각과 「다시 보내기」가 보임');
   }
 
   // 5초 되돌리기 — 반품 취소를 누르고 [되돌리기] 를 누르면 취소되지 않는다 (2026-11-21)
