@@ -88,7 +88,17 @@ export function useSales(filters?: {
       const { data, count, error } = await query;
       if (error) throw error;
       // 그리드 '채널' 컬럼은 sale_channel 을 직접 표시 → 상담유형 배치조회 불필요(2026-07-17 채널 4분류 개편)
-      return { sales: (data || []) as OfflineSale[], total: count || 0 };
+      // 176 입고 대기 — 이 쪽 판매들의 남은 입고 대기 수량(목록 칩). 칸이 없거나 실패하면 그냥 안 붙인다
+      const rows = (data || []) as Array<OfflineSale & { awaiting_qty_total?: number }>;
+      if (rows.length > 0) {
+        const { data: aw, error: awErr } = await supabase.from('offline_sale_items').select('sale_id, awaiting_qty').in('sale_id', rows.map((r) => r.id)).gt('awaiting_qty', 0);
+        if (!awErr && aw) {
+          const sum: Record<string, number> = {};
+          for (const a of aw as Array<{ sale_id: string; awaiting_qty: number }>) sum[a.sale_id] = (sum[a.sale_id] || 0) + a.awaiting_qty;
+          for (const r of rows) if (sum[r.id]) r.awaiting_qty_total = sum[r.id];
+        }
+      }
+      return { sales: rows as OfflineSale[], total: count || 0 };
     },
   });
 }
@@ -429,6 +439,8 @@ export function useCreateSale() {
         unit_price: number;
         total_price: number;
         serial_ids?: string[];
+        /** 176 재고가 모자란 만큼 입고 대기로 등록 */
+        backorder?: boolean;
       }>;
       /** Phase A — 시리얼 다른 판매에서 이전 명시 동의 (2026-05-18) */
       allow_serial_transfer?: boolean;
@@ -448,6 +460,8 @@ export function useCreateSale() {
     },
     onSuccess: (data, variables) => {
       toast.success(`판매 등록 완료: ${data.saleNumber}`);
+      // 176 입고 대기
+      if (data.awaitingQty > 0) toast(`입고 대기 ${data.awaitingQty}개 — 발주 입고 때 자동으로 재고에서 빠집니다`, { duration: 6000 });
       // 2026-11-10 상담에서 넘어온 판매 → 서버가 상담을 자동 완료 → 상담 목록·상세 즉시 갱신
       if (variables.sale.source_consultation_id) {
         queryClient.invalidateQueries({ queryKey: ['consultations'] });

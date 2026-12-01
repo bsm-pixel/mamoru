@@ -8,6 +8,7 @@ import { completeConsultationFromSale } from '@/lib/consultation/complete-from-s
 import { errMsg } from '@/lib/utils/err';
 import { todayKST } from '@/lib/utils/kst';
 import { isStockUntracked } from '@/lib/inventory/untracked';
+import { computeBackorder } from '@/lib/sales/awaiting';
 
 /** GET /api/sales — 오프라인 판매 목록 */
 export async function GET(req: NextRequest) {
@@ -85,6 +86,8 @@ export async function POST(req: NextRequest) {
         vat_amount?: number;
         serial_ids?: string[];
         manual_serials?: string[];
+        /** 176 판매 입력에서 「입고 대기로 등록」에 동의한 줄 — 재고가 모자란 만큼 입고 대기 */
+        backorder?: boolean;
       }>;
     };
 
@@ -167,6 +170,22 @@ export async function POST(req: NextRequest) {
       source_consultation_id: sale.source_consultation_id || null,
       created_by: user.id,
     };
+    // 176 입고 대기 — 재고가 모자란 만큼(동의한 줄만) 재고를 빼지 않고 품목에 적어 둔다. 판매 행을 만들기 전에 계산 · 칸 확인
+    const backorderPids = [...new Set(items.filter((i) => i.backorder && i.product_id).map((i) => i.product_id as string))];
+    let awaitingByLine: number[] = items.map(() => 0);
+    if (backorderPids.length > 0) {
+      const { data: stockRows } = await db.from('products').select('id, stock_quantity').in('id', backorderPids);
+      const stockBy: Record<string, number> = {};
+      for (const r of (stockRows || []) as Array<{ id: string; stock_quantity: number }>) stockBy[r.id] = r.stock_quantity;
+      awaitingByLine = computeBackorder(items, stockBy);
+      if (awaitingByLine.some((n) => n > 0)) {
+        const probe = await db.from('offline_sale_items').select('awaiting_qty').limit(1);
+        if (probe.error) {
+          return NextResponse.json({ error: '입고 대기 칸이 아직 없습니다 — Supabase에서 176번 SQL을 먼저 실행해 주세요' }, { status: 400 });
+        }
+      }
+    }
+
     const created = await insertOfflineSale(db, saleDate, salePayload);
 
     // 2026-11-22 계약서 → 판매: 계약서 쪽에도 판매를 이어 둔다(전엔 판매→계약 한쪽만 남아 「전환된 판매 보기」·삭제 막기가 안 됐다)
@@ -190,7 +209,7 @@ export async function POST(req: NextRequest) {
 
     // 판매 항목 생성
     if (items.length > 0) {
-      const saleItems = items.map((item) => {
+      const saleItems = items.map((item, lineIdx) => {
         let itemSupply = item.supply_amount || 0;
         let itemVat = item.vat_amount || 0;
         if (isVatIncluded && !itemSupply) {
@@ -208,6 +227,8 @@ export async function POST(req: NextRequest) {
           total_price: item.total_price,
           supply_amount: itemSupply,
           vat_amount: itemVat,
+          // 176 입고 대기 수량 — 0이면 아예 안 보낸다(칸 없는 DB에서도 판매가 저장되게)
+          ...(awaitingByLine[lineIdx] > 0 ? { awaiting_qty: awaitingByLine[lineIdx] } : {}),
         };
       });
 
@@ -332,13 +353,14 @@ export async function POST(req: NextRequest) {
 
     // 재고 차감 + 아임웹 동기화 — 상품별 병렬 처리
     const productQtyMap: Record<string, number> = {};
-    for (const item of items) {
+    items.forEach((item, lineIdx) => {
       if (item.product_id && item.quantity > 0) {
         const serialQty = item.serial_ids?.length || 0;
-        const qty = serialQty > 0 ? serialQty : item.quantity;
-        productQtyMap[item.product_id] = (productQtyMap[item.product_id] || 0) + qty;
+        // 176 입고 대기분은 지금 빼지 않는다(발주 입고 · 출고 · 수령 완료 때 뺀다)
+        const qty = (serialQty > 0 ? serialQty : item.quantity) - (awaitingByLine[lineIdx] || 0);
+        if (qty > 0) productQtyMap[item.product_id] = (productQtyMap[item.product_id] || 0) + qty;
       }
-    }
+    });
 
     await Promise.all(Object.entries(productQtyMap).map(async ([productId, qty]) => {
       const { data: prod } = await db
@@ -436,7 +458,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ sale: created, saleNumber: created.sale_number, repairAsId, repairError });
+    // 176 입고 대기로 등록된 총수량 — 화면 안내용
+    return NextResponse.json({ sale: created, saleNumber: created.sale_number, repairAsId, repairError, awaitingQty: awaitingByLine.reduce((a, n) => a + n, 0) });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : JSON.stringify(err);
     console.error('[sales POST] error:', message);

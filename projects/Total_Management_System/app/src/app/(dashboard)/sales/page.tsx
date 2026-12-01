@@ -897,6 +897,7 @@ const SalesGridTable = memo(function SalesGridTable({
                 <div className="flex items-center gap-1 min-w-0">
                   <CustomerPeek customerId={d.customer_id as string | null | undefined} className="min-w-0 flex"><span className={`font-semibold text-indigo-black truncate ${cancelled ? 'line-through' : ''}`}>{d.customer_name || '—'}</span></CustomerPeek>
                   {isSale && <ActivityChips types={actLookup?.(d.customer_phone)} className="shrink-0" />}
+                  {isSale && !cancelled && Number((d as Record<string, unknown>).awaiting_qty_total || 0) > 0 && <span data-awaiting-chip title="판매는 됐고 아직 재고에서 안 뺀 수량 — 발주 입고 때 자동으로 빠집니다" className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">입고 대기 {Number((d as Record<string, unknown>).awaiting_qty_total)}</span>}
                 </div>
                 {isSale && d.company_name && <div className="text-[11px] text-neutral-400">{d.company_name}</div>}
               </td>
@@ -955,6 +956,7 @@ const SaleRow = memo(function SaleRow({ sale, note, selected, onClick, prepMode,
               {sale.customer_name}
             </span></CustomerPeek>
             <ActivityChips types={actTypes} className="shrink-0" />
+            {!isCancelled && Number((sale as Record<string, unknown>).awaiting_qty_total || 0) > 0 && <span data-awaiting-chip title="판매는 됐고 아직 재고에서 안 뺀 수량 — 발주 입고 때 자동으로 빠집니다" className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">입고 대기 {Number((sale as Record<string, unknown>).awaiting_qty_total)}</span>}
           </div>
           <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
             <span>{formatDate(sale.sale_date)}</span>

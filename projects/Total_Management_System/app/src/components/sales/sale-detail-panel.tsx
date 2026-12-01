@@ -484,6 +484,13 @@ export function SaleDetailPanel({ saleId }: Props) {
                       <p className="text-xs text-neutral-500">
                         {item.sku && !item.sku.startsWith('IW-') && `${item.sku} · `}{formatKRW(item.unit_price)} x {item.quantity}
                       </p>
+                      {/* 176 입고 대기 — 판매는 됐지만 아직 재고에서 안 뺀 수량. 발주 입고 · 출고 · 수령 완료 때 자동으로 빠진다 */}
+                      {Number((item as Record<string, unknown>).awaiting_qty || 0) > 0 && !s.cancelled_at && (
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[11px]" data-awaiting-item>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">입고 대기 {Number((item as Record<string, unknown>).awaiting_qty)}개</span>
+                          <span className="text-neutral-500">발주 입고 때 자동으로 재고에서 빠집니다</span>
+                        </p>
+                      )}
                     </div>
                     <span className="text-sm font-bold">{formatKRW(item.total_price)}</span>
                   </div>
@@ -505,6 +512,21 @@ export function SaleDetailPanel({ saleId }: Props) {
             });
           })()}
         </div>
+        {/* 176 입고 대기 남음 → 발주 입고가 아닌 길(재고 조정 등)로 물건이 들어왔을 때 손으로 뺀다 */}
+        {!s.cancelled_at && !s.returned_at && (data?.items || []).some((it) => Number((it as Record<string, unknown>).awaiting_qty || 0) > 0) && (
+          <button type="button" data-fulfill-awaiting
+            onClick={async () => {
+              if (!(await confirmAsk('입고 대기 수량을 지금 재고에서 뺄까요?\n발주 입고가 아닌 길(재고 조정 등)로 물건이 들어왔을 때만 누르세요. 발주 입고 · 출고 · 수령 완료 때는 자동으로 빠집니다.', { confirmLabel: '재고에서 빼기' }))) return;
+              const res = await fetch(`/api/sales/${saleId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'fulfill_awaiting' }) });
+              const d = await res.json().catch(() => ({}));
+              if (!res.ok) { toast.error(d.error || '처리 실패'); return; }
+              toast.success(`재고에서 ${d.qty}개를 뺐습니다`);
+              queryClient.invalidateQueries({ queryKey: ['sale', saleId] });
+              queryClient.invalidateQueries({ queryKey: ['products'] });
+              queryClient.invalidateQueries({ queryKey: ['inventory'] });
+            }}
+            className="mt-2 text-[11px] text-neutral-500 underline underline-offset-2 hover:text-neutral-800">재고에서 빼기(입고 대기 정리)</button>
+        )}
       </div>
 
       {/* 합계 */}

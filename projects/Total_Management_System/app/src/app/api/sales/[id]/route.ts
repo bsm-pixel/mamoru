@@ -9,6 +9,7 @@ import { todayKST } from '@/lib/utils/kst';
 import { sendNotification } from '@/lib/notification/make-webhook';
 import { canHandoverWithSale } from '@/lib/repair/transitions';
 import { isStockUntracked } from '@/lib/inventory/untracked';
+import { fulfillSaleAwaiting, clearSaleAwaiting } from '@/lib/sales/awaiting';
 
 /** PATCH /api/sales/[id] — 취소 / 결제상태 변경 / 메모 수정 */
 export async function PATCH(
@@ -34,6 +35,15 @@ export async function PATCH(
       .single();
     if (saleErr || !sale) {
       return NextResponse.json({ error: '판매 건을 찾을 수 없습니다' }, { status: 404 });
+    }
+
+    // --- 176 입고 대기 → 지금 재고에서 빼기 (재고 조정 등 발주 입고가 아닌 길로 물건이 들어왔을 때) ---
+    if (action === 'fulfill_awaiting') {
+      if (sale.cancelled_at || sale.returned_at) {
+        return NextResponse.json({ error: '취소 · 반품된 판매입니다' }, { status: 400 });
+      }
+      const n = await fulfillSaleAwaiting(db, id, updateImwebStock);
+      return NextResponse.json({ success: true, action: 'awaiting_fulfilled', qty: n });
     }
 
     // --- A) 판매 취소 ---
@@ -69,10 +79,13 @@ export async function PATCH(
       }
 
       // 2. 재고 복원 + 3. 아임웹 재고 동기화
-      const { data: items } = await db
+      //   176: 입고 대기분(awaiting_qty)은 재고에서 뺀 적이 없으니 되돌리지 않는다 — '*' 로 읽어 칸이 없는 DB 에서도 동작
+      const { data: rawItems } = await db
         .from('offline_sale_items')
-        .select('product_id, quantity')
+        .select('*')
         .eq('sale_id', id);
+      const items = (rawItems || []).map((it: { product_id: string | null; quantity: number; awaiting_qty?: number | null }) => ({ ...it, quantity: Math.max(0, (it.quantity || 0) - (it.awaiting_qty || 0)) }));
+      await clearSaleAwaiting(db, id);
 
       if (items && items.length > 0) {
         // 상품별 수량 집계 후 병렬 처리
@@ -197,10 +210,13 @@ export async function PATCH(
       }
 
       // 2. 재고 복원 + 3. 아임웹 재고 동기화
-      const { data: items } = await db
+      //   176: 입고 대기분(awaiting_qty)은 재고에서 뺀 적이 없으니 되돌리지 않는다 — '*' 로 읽어 칸이 없는 DB 에서도 동작
+      const { data: rawItems } = await db
         .from('offline_sale_items')
-        .select('product_id, quantity')
+        .select('*')
         .eq('sale_id', id);
+      const items = (rawItems || []).map((it: { product_id: string | null; quantity: number; awaiting_qty?: number | null }) => ({ ...it, quantity: Math.max(0, (it.quantity || 0) - (it.awaiting_qty || 0)) }));
+      await clearSaleAwaiting(db, id);
 
       if (items && items.length > 0) {
         const productQtyMap: Record<string, number> = {};
@@ -349,6 +365,8 @@ export async function PATCH(
       if (sale.shipped_at) {
         return NextResponse.json({ error: '이미 출고완료 처리되었습니다' }, { status: 400 });
       }
+      // 176: 물건이 나가는 순간 — 아직 남은 입고 대기분을 재고에서 뺀다
+      await fulfillSaleAwaiting(db, id, updateImwebStock);
 
       const { send_notification } = body as { send_notification?: boolean };
 
@@ -448,6 +466,8 @@ export async function PATCH(
       if (sale.delivered_at) {
         return NextResponse.json({ error: '이미 배송완료 처리되었습니다' }, { status: 400 });
       }
+      // 176: 손님에게 건넨 순간 — 아직 남은 입고 대기분을 재고에서 뺀다
+      await fulfillSaleAwaiting(db, id, updateImwebStock);
 
       const { mode } = body as { mode?: 'delivery' | 'pickup' };
       if (mode !== 'delivery' && mode !== 'pickup') {
@@ -616,6 +636,13 @@ export async function PATCH(
     if (action === 'rebuild_sale') {
       if (sale.cancelled_at) {
         return NextResponse.json({ error: '취소된 판매는 수정할 수 없습니다' }, { status: 400 });
+      }
+      // 176: 입고 대기 품목이 남아 있으면 품목 수정 · 교환을 막는다(재고 복원 · 차감 계산이 어긋나지 않게)
+      {
+        const { data: chk } = await db.from('offline_sale_items').select('*').eq('sale_id', id);
+        if ((chk || []).some((it: { awaiting_qty?: number | null }) => (it.awaiting_qty || 0) > 0)) {
+          return NextResponse.json({ error: '입고 대기 품목이 있어 품목을 고칠 수 없습니다 — 입고 뒤(또는 [재고에서 빼기] 뒤)에 고치거나, 판매를 취소하고 다시 등록해 주세요' }, { status: 400 });
+        }
       }
 
       const { items: newItems, sale_info } = body as {

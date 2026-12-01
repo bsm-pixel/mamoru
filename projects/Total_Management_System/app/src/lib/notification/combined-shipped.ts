@@ -15,6 +15,8 @@
 import { sendNotification, isFieldRepairWebhookReady } from '@/lib/notification/make-webhook';
 import { sendSalesShippedNotification } from '@/lib/notification/sales-shipped';
 import { isB2BCustomerType } from '@/lib/sales/customer-type';
+import { fulfillSaleAwaiting } from '@/lib/sales/awaiting';
+import { updateImwebStock } from '@/lib/imweb/client';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -49,7 +51,10 @@ export async function claimSaleForCombined(db: Db, invoiceNumber: string, picked
     .eq('id', sale.id)
     .is('shipped_at', null)
     .select('id');
-  return claimed && claimed.length > 0 ? sale : null;
+  if (!claimed || claimed.length === 0) return null;
+  // 176: 합포장으로 나간 순간 — 남은 입고 대기분을 재고에서 뺀다
+  try { await fulfillSaleAwaiting(db, sale.id, updateImwebStock); } catch (e) { console.error('[combined-shipped] 입고 대기 정리 실패:', sale.id, e); }
+  return sale;
 }
 
 /** 제품명만 (복원수리 RS 줄 제외) — "블런트 5.5 외 1건" */

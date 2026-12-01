@@ -58,7 +58,7 @@ const FIXTURES = {
     // 함께 맡은 가위 점검용 (2026-11-22) — 판매 1건에 작업완료 수리 1건이 연결돼 있다(repairs.sale_id)
     // 판매 입력 「최근 구매」 점검용 (2026-11-27) — 점검고객가가 점검가위 나를 산 판매 1건
     offline_sale_items: [
-      { id: 'si-check-2', sale_id: 's-check-2', product_id: 'p-check-2', product_name: '점검가위 나', sku: 'CHK-002', quantity: 1, unit_price: 980000, total_price: 980000, category: 'SCI', supply_amount: 890909, vat_amount: 89091 },
+      { id: 'si-check-2', sale_id: 's-check-2', product_id: 'p-check-2', product_name: '점검가위 나', sku: 'CHK-002', awaiting_qty: 1, quantity: 1, unit_price: 980000, total_price: 980000, category: 'SCI', supply_amount: 890909, vat_amount: 89091 },
     ],
     offline_sales: [
       { id: 's-check-2', review_promised_at: '2026-11-10T08:00:00Z', review_promised_type: 'purchase', review_requested_at: '2026-11-10T08:21:51Z', sale_number: 'OS-CHECK-002', customer_id: 'c-check-1', customer_name: '점검고객가', customer_phone: '010-0000-0001', customer_type: 'B2C', sale_date: '2026-11-10', total_amount: 980000, discount_amount: 0, paid_amount: 980000, payment_method: 'card', payment_status: 'paid', delivery_method: 'pickup', invoice_number: null, shipped_at: '2026-11-10T00:00:00Z', delivered_at: '2026-11-10T00:00:00Z', cancelled_at: null, returned_at: null, memo: null, created_at: '2026-11-10T00:00:00Z', updated_at: '2026-11-10T00:00:00Z' },
@@ -85,6 +85,8 @@ const FIXTURES = {
     ],
     products: [
       { id: 'p-check-1', name: '점검가위 가', sku: 'CHK-001', category: 'SCI', product_group: 'CHKG', price: 1250000, price_purchase: 400000, stock_quantity: 3, is_active: true, zone_raw: 3, zone_ready: 0, zone_display: 0, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' },
+      // 입고 대기 점검용 (2026-12-01) — 재고 0인 제품(발주 후 입고 전)
+      { id: 'p-check-zero', name: '점검입고대기', sku: 'CHK-ZERO', category: 'SU', product_group: null, price: 190000, price_purchase: 125000, stock_quantity: 0, raw_stock: 0, is_active: true, zone_raw: 0, zone_ready: 0, zone_display: 0, created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z' },
       { id: 'p-check-2', name: '점검가위 나', sku: 'CHK-002', category: 'SCI', product_group: null, price: 980000, price_purchase: 300000, stock_quantity: 5, is_active: true, zone_raw: 5, zone_ready: 0, zone_display: 0, created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z' },
     ],
   },
@@ -389,6 +391,62 @@ async function pcChecks(browser) {
       } catch { bad.push('상세에 배송비 줄이 안 보임'); }
     }
     if (bad.length) fail('발주 배송비 — 상세 표시', bad.join(' / ')); else ok('발주 배송비 — 상세에 배송비 줄 · 배송비 포함 총액 · 공급가액은 품목 기준');
+  }
+
+  // 입고 대기 (2026-12-01) — ① 판매 목록 칩 ② 상세의 「입고 대기 1개」 · [재고에서 빼기] ③ 재고 0 제품을 담고 등록하면 먼저 묻고, 닫으면 저장 안 함
+  await open(page, '/sales');
+  {
+    const bad = [];
+    await sleep(800);
+    const chip = await page.evaluate(() => Array.from(document.querySelectorAll('[data-awaiting-chip]')).map((e) => e.textContent || ''));
+    if (!chip.some((t) => /입고 대기 1/.test(t))) bad.push(`목록에 「입고 대기 1」 칩이 없음(${chip.join('|')})`);
+    const row = await page.evaluateHandle(() => { const all = Array.from(document.querySelectorAll('main *')).filter((e) => (e.textContent || '').includes('점검고객가')); return all.find((e) => !Array.from(e.children).some((c) => (c.textContent || '').includes('점검고객가'))); });
+    if (!row.asElement()) bad.push('판매 줄을 못 찾음');
+    else {
+      await row.asElement().click();
+      try {
+        await page.waitForSelector('[data-awaiting-item]', { timeout: 6000 });
+        if (!(await page.$('[data-fulfill-awaiting]'))) bad.push('[재고에서 빼기]가 없음');
+      } catch { bad.push('상세에 「입고 대기 1개」가 안 보임'); }
+    }
+    if (bad.length) fail('입고 대기 — 목록 칩 · 상세 표시', bad.join(' / ')); else ok('입고 대기 — 판매 목록 칩 · 상세 「입고 대기 1개」 · [재고에서 빼기]');
+  }
+  {
+    const bad = [];
+    const acceptLeave = (d) => { d.accept().catch(() => {}); };
+    page.on('dialog', acceptLeave);
+    let wrote = 0;
+    const onReq = (r) => { if (r.method() === 'POST' && /\/api\/sales(\?|$)/.test(r.url())) wrote++; };
+    page.on('request', onReq);
+    await open(page, '/sales/new');
+    await sleep(700);
+    const CUSTIN = 'input[placeholder="고객명 또는 전화번호 검색..."]';
+    if (await page.$(CUSTIN)) {
+      await page.click(CUSTIN); await page.keyboard.type('점검고객');
+      try { await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some((b) => /점검고객가/.test(b.textContent || '')), { timeout: 8000 }); } catch { /* 아래 */ }
+      await page.evaluate(() => Array.from(document.querySelectorAll('button')).find((b) => /점검고객가/.test(b.textContent || ''))?.click());
+      await sleep(400);
+    }
+    const PS = 'input[placeholder="제품 이름 · SKU 검색 또는 바코드 스캔"]';
+    if (!(await page.$(PS))) bad.push('제품 검색 칸을 못 찾음');
+    else {
+      await page.click(PS); await page.keyboard.type('점검입고대기'); await sleep(400); await page.keyboard.press('Enter');
+      try { await page.waitForFunction(() => /점검입고대기/.test(document.getElementById('mm-cart')?.textContent || ''), { timeout: 5000 }); }
+      catch { bad.push('장바구니에 안 담김'); }
+      await page.evaluate(() => Array.from(document.querySelectorAll('button')).find((b) => /^판매 등록/.test((b.textContent || '').trim()))?.click());
+      let asked = false;
+      try { await page.waitForFunction(() => /재고가 모자랍니다/.test(document.body.textContent || '') && /입고 대기 1개/.test(document.body.textContent || ''), { timeout: 5000 }); asked = true; } catch { bad.push('「재고가 모자랍니다 — 입고 대기 1개」 창이 안 뜸'); }
+      if (asked) {
+        await page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).filter((e) => (e.textContent || '').trim() === '닫기').pop(); b?.click(); });
+        await sleep(800);
+        if (wrote > 0) bad.push(`닫았는데 판매 저장 요청 ${wrote}건이 나감`);
+      }
+    }
+    page.off('request', onReq);
+    await page.evaluate(() => { try { localStorage.removeItem('tms.draft.sale-new'); } catch { /* 무시 */ } });
+    await open(page, '/dashboard');
+    page.off('dialog', acceptLeave);
+    if (bad.length) fail('입고 대기 — 판매 입력에서 먼저 묻기', bad.join(' / ')); else ok('입고 대기 — 재고 0 제품을 등록하면 「입고 대기로 등록할까요?」, 닫으면 저장 안 함');
   }
 
   // 금액 칸 — 치는 동안 칸 안에 쉼표가 찍히고 글자 · 음수는 안 들어간다 (제품 등록의 소매가)

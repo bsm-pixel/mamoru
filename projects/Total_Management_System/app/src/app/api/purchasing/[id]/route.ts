@@ -4,6 +4,7 @@ import { updateImwebStock } from '@/lib/imweb/client';
 import { errMsg } from '@/lib/utils/err';
 import { poTotals, poVatType, cleanShippingFee, type PoVatType } from '@/lib/purchasing/po-totals';
 import { isStockUntracked } from '@/lib/inventory/untracked';
+import { allocateAwaitingOnReceive } from '@/lib/sales/awaiting';
 
 /** GET /api/purchasing/[id] — 발주 상세 */
 export async function GET(
@@ -72,6 +73,8 @@ export async function PATCH(
 
     const updates: Record<string, unknown> = {};
     const now = new Date().toISOString();
+    // 176: 이번 입고분 중 입고 대기 판매로 바로 넘어간 것 — 화면 안내용
+    const awaitingFilled: Array<{ sale_id: string; product_name: string; qty: number }> = [];
 
     // 상태 전환 처리
     if (body.status) {
@@ -111,7 +114,7 @@ export async function PATCH(
 
         const { data: poItems } = await db
           .from('purchase_order_items')
-          .select('id, product_id, quantity, unit_price, received_quantity')
+          .select('id, product_id, product_name, quantity, unit_price, received_quantity')
           .eq('po_id', id);
 
         let foreignTotalCum = 0; // 누적 입고 기준 합계
@@ -140,12 +143,19 @@ export async function PATCH(
                 .eq('id', item.product_id)
                 .single();
               if (prod && !isStockUntracked(prod)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
-                await db.from('products')
-                  .update({ stock_quantity: (prod.stock_quantity || 0) + batch, raw_stock: (prod.raw_stock || 0) + batch })
-                  .eq('id', item.product_id);
-                if (prod.imweb_product_no) {
-                  try { await updateImwebStock(Number(prod.imweb_product_no), +batch); }
-                  catch (e) { console.error('[imweb] 재고 동기화 실패:', prod.imweb_product_no, e); }
+                // 176: 받은 것 중 입고 대기 판매 몫을 먼저 채운다(오래된 판매부터) → 남는 것만 재고 · 아임웹에 더한다
+                //   아임웹은 손님 몫으로 이미 팔린 물건을 「판매 가능」으로 한 번도 보지 않는다
+                const fill = await allocateAwaitingOnReceive(db, item.product_id, batch);
+                for (const a of fill.allocations) awaitingFilled.push({ sale_id: a.sale_id, product_name: item.product_name, qty: a.qty });
+                const net = batch - fill.allocated;
+                if (net > 0) {
+                  await db.from('products')
+                    .update({ stock_quantity: (prod.stock_quantity || 0) + net, raw_stock: (prod.raw_stock || 0) + net })
+                    .eq('id', item.product_id);
+                  if (prod.imweb_product_no) {
+                    try { await updateImwebStock(Number(prod.imweb_product_no), +net); }
+                    catch (e) { console.error('[imweb] 재고 동기화 실패:', prod.imweb_product_no, e); }
+                  }
                 }
               }
             }
@@ -292,7 +302,15 @@ export async function PATCH(
     }
     if (error) throw error;
 
-    return NextResponse.json({ order });
+    // 176: 입고 대기 판매로 넘어간 것 — 판매 번호와 함께 돌려준다(화면 안내)
+    let awaiting: Array<{ sale_number: string; product_name: string; qty: number }> = [];
+    if (awaitingFilled.length > 0) {
+      const { data: ss } = await db.from('offline_sales').select('id, sale_number').in('id', [...new Set(awaitingFilled.map((a) => a.sale_id))]);
+      const num: Record<string, string> = {};
+      for (const x of (ss || []) as Array<{ id: string; sale_number: string }>) num[x.id] = x.sale_number;
+      awaiting = awaitingFilled.map((a) => ({ sale_number: num[a.sale_id] || '', product_name: a.product_name, qty: a.qty }));
+    }
+    return NextResponse.json({ order, awaiting });
   } catch (err) {
     return NextResponse.json({ error: errMsg(err) }, { status: 500 });
   }

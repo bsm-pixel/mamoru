@@ -42,13 +42,19 @@ function filterRows(rows, params) {
       continue;
     }
     if (['select', 'order', 'limit', 'offset', 'and', 'on_conflict', 'columns'].includes(col)) continue;
-    const m = /^(eq|in|is)\.(.*)$/s.exec(raw);
+    const m = /^(eq|in|is|gt|gte|lt|lte)\.(.*)$/s.exec(raw); // gt~lte: 2026-12-01 입고 대기(awaiting_qty=gt.0)
     if (!m) continue;
     const [, op, val] = m;
+    // 크기 비교(gt~lte)는 입고 대기 칸에만 — 기간(sale_date 등) 조건까지 걸면 날짜가 고정된 점검 자료가 목록에서 사라진다
+    if (['gt', 'gte', 'lt', 'lte'].includes(op) && col !== 'awaiting_qty') continue;
     if (!out.some((r) => col in r)) continue; // 자료에 없는 칸으로 거르면 전부 사라진다 — 무시
     if (op === 'eq') out = out.filter((r) => String(r[col]) === val);
     else if (op === 'in') { const set = val.replace(/^\(|\)$/g, '').split(',').map((v) => v.replace(/^"|"$/g, '')); out = out.filter((r) => set.includes(String(r[col]))); }
     else if (op === 'is' && val === 'null') out = out.filter((r) => r[col] == null);
+    else if (op === 'gt') out = out.filter((r) => r[col] != null && Number(r[col]) > Number(val));
+    else if (op === 'gte') out = out.filter((r) => r[col] != null && Number(r[col]) >= Number(val));
+    else if (op === 'lt') out = out.filter((r) => r[col] != null && Number(r[col]) < Number(val));
+    else if (op === 'lte') out = out.filter((r) => r[col] != null && Number(r[col]) <= Number(val));
   }
   return out;
 }

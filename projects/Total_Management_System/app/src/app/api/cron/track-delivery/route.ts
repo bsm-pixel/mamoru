@@ -8,7 +8,8 @@ import { sendOrderShippedNotification } from '@/lib/notification/sales-shipped';
 import { sendSalesShippedNotification } from '@/lib/notification/sales-shipped';
 import { sendNotification } from '@/lib/notification/make-webhook';
 import { isB2BCustomerType } from '@/lib/sales/customer-type';
-import { shipImwebOrder } from '@/lib/imweb/client';
+import { shipImwebOrder, updateImwebStock } from '@/lib/imweb/client';
+import { fulfillSaleAwaiting } from '@/lib/sales/awaiting';
 import { claimSaleForCombined, sendCombinedShipped } from '@/lib/notification/combined-shipped';
 import { isAlpsTrackable } from '@/lib/shipping/couriers';
 import { errMsg } from '@/lib/utils/err';
@@ -454,6 +455,8 @@ export async function GET(request: NextRequest) {
           .select('id');
 
         if (!claimed || claimed.length === 0) continue;   // 다른 경로가 선점 → 알림톡 skip
+        // 176: 물건이 나간 순간 — 남은 입고 대기분을 재고에서 뺀다(대부분은 발주 입고 때 이미 0)
+        try { await fulfillSaleAwaiting(db, sale.id, updateImwebStock); } catch (e) { console.error('[track-delivery] 입고 대기 정리 실패:', sale.sale_number, e); }
         salesPicked++;
         console.log(`[track-delivery/offline_sales pickup] ${sale.sale_number} (${sale.customer_name}) → 출고완료(수거) 자동 처리`);
 

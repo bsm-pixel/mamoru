@@ -116,10 +116,17 @@ export function useUpdatePurchaseOrder() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error(await res.text());
-      return res.json() as Promise<{ order: PurchaseOrder }>;
+      return res.json() as Promise<{ order: PurchaseOrder; awaiting?: Array<{ sale_number: string; product_name: string; qty: number }> }>;
     },
-    onSuccess: (_, vars) => {
+    onSuccess: (data, vars) => {
       toast.success('발주 업데이트 완료');
+      // 176 입고분 중 입고 대기 판매로 바로 넘어간 것 — 재고에 안 더해진 이유를 알려 준다
+      if (data?.awaiting && data.awaiting.length > 0) {
+        const msg = data.awaiting.map((a) => `${a.product_name} ${a.qty}개 → ${a.sale_number}`).join(' · ');
+        toast(`입고 대기 판매로 바로 넘어감: ${msg} (그만큼 재고에 안 더함)`, { duration: 9000 });
+        queryClient.invalidateQueries({ queryKey: ['sale'] });
+        queryClient.invalidateQueries({ queryKey: ['sales'] });
+      }
       queryClient.invalidateQueries({ queryKey: ['purchase-order', vars.id] });
       queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
     },

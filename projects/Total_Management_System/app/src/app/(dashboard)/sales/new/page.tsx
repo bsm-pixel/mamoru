@@ -2,6 +2,7 @@
 
 import { useState, Suspense, useEffect, useRef } from 'react';
 import { KeyHint } from '@/components/ui/key-hint';
+import { confirmAsk } from '@/components/ui/confirm-ask';
 import { MoneyInput, MoneyText } from '@/components/ui/money-input';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { useFormDraft, DraftBanner } from '@/hooks/use-form-draft';
@@ -395,6 +396,33 @@ function NewSaleContent() {
     const takeAway = repairQty > 0 && repTakeAway && saleChannel === 'field';
     if (takeAway && !phoneForRepair) { toast.error('가위를 수거하려면 고객 연락처가 필요합니다'); return; }
 
+    // 176 입고 대기 — 재고보다 많이 담은 제품(시리얼 안 고른 줄)이 있으면 등록 전에 묻는다.
+    //   「입고 대기로 등록」 = 판매(매출 · 고객)는 지금 기록, 모자란 수량은 재고를 빼지 않고 발주 입고 때 자동으로 뺀다
+    const shortByProduct = new Map<string, { name: string; want: number; stock: number }>();
+    for (const it of cart) {
+      const p = it.product;
+      if (!p || p.stock_quantity == null || p.stock_quantity < 0) continue; // 임시 제품 · 재고 미사용(-1) 제외
+      const n = it.selectedSerialIds.length > 0 ? it.selectedSerialIds.length : it.quantity;
+      const cur = shortByProduct.get(p.id) || { name: p.name, want: 0, stock: p.stock_quantity };
+      cur.want += n;
+      shortByProduct.set(p.id, cur);
+    }
+    const shortages = [...shortByProduct.entries()].filter(([pid, v]) => v.want > v.stock
+      && cart.some((it) => it.product?.id === pid && it.selectedSerialIds.length === 0 && !(it.manualSerials || []).length));
+    const backorderIds = new Set<string>();
+    if (shortages.length > 0) {
+      const lines = shortages.map(([, v]) => `· ${v.name} — 담은 ${v.want}개 / 재고 ${Math.max(0, v.stock)}개 → 입고 대기 ${v.want - Math.max(0, v.stock)}개`).join('\n');
+      const ok = await confirmAsk(
+        `재고가 모자랍니다 — 입고 대기로 등록할까요?
+${lines}
+
+판매 · 매출은 지금 기록되고, 모자란 수량은 재고에서 빼지 않습니다. 발주 입고 때 이 판매 몫부터 자동으로 빠집니다.`,
+        { confirmLabel: '입고 대기로 등록' },
+      );
+      if (!ok) return;
+      shortages.forEach(([pid]) => backorderIds.add(pid));
+    }
+
     await createSale.mutateAsync({
       sale: {
         customer_id: selectedCustomer?.id || undefined,
@@ -429,6 +457,7 @@ function NewSaleContent() {
           total_price: item.unitPrice * item.quantity,
           serial_ids: item.selectedSerialIds,
           manual_serials: item.manualSerials || [],
+          ...(item.product && backorderIds.has(item.product.id) ? { backorder: true } : {}), // 176
         })),
         ...repairItems, // 복원수리(category='RS') 라인 결합
       ],
