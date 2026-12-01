@@ -8,6 +8,7 @@ import type { EventItem } from './types';
 import { insertOfflineSale } from '@/lib/sales/insert-offline-sale';
 import { matchOrCreateCustomer } from '@/lib/customer/match-or-create';
 import { todayKST } from '@/lib/utils/kst';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 interface EventRow {
   id: string;
@@ -146,7 +147,7 @@ export async function convertEventToSale(db: any, ev: EventRow, opts?: ConvertOp
   });
   await Promise.all(Object.entries(qtyMap).map(async ([pid, qty]) => {
     const { data: prod } = await db.from('products').select('stock_quantity, raw_stock, imweb_product_no').eq('id', pid).single();
-    if (prod) {
+    if (prod && !isStockUntracked(prod)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
       await db.from('products').update({
         stock_quantity: Math.max(0, (prod.stock_quantity || 0) - qty),
         raw_stock: Math.max(0, (prod.raw_stock || 0) - qty),

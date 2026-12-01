@@ -11,6 +11,7 @@ import { toLocalDateString } from '@/lib/utils/format';
 import { bookReturnPickupFor } from '@/lib/returns/book-pickup';
 import { errMsg } from '@/lib/utils/err';
 import { todayKST } from '@/lib/utils/kst';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /** GET /api/deliveries/[id] — 납품 상세 */
 export async function GET(
@@ -118,7 +119,7 @@ export async function PATCH(
         }
         for (const [productId, qty] of Object.entries(qtyMap)) {
           const { data: prod } = await db.from('products').select('stock_quantity, raw_stock, imweb_product_no').eq('id', productId).single();
-          if (!prod) continue;
+          if (!prod || isStockUntracked(prod)) continue; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
           const newStock = Math.max(0, (prod.stock_quantity || 0) - qty);
           const newRaw = Math.max(0, (prod.raw_stock || 0) - qty);
           await db.from('products').update({ stock_quantity: newStock, raw_stock: newRaw }).eq('id', productId);
@@ -275,7 +276,7 @@ export async function PATCH(
           for (const item of items) {
             if (!item.product_id) continue;
             const { data: prod } = await db.from('products').select('stock_quantity, raw_stock, imweb_product_no').eq('id', item.product_id).single();
-            if (!prod) continue;
+            if (!prod || isStockUntracked(prod)) continue; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
             const newStock = (prod.stock_quantity || 0) + item.quantity;
             const newRaw = (prod.raw_stock || 0) + item.quantity;
             await db.from('products').update({ stock_quantity: newStock, raw_stock: newRaw }).eq('id', item.product_id);

@@ -7,6 +7,7 @@ import { createFieldRepairFromSale } from '@/lib/repair/intake';
 import { completeConsultationFromSale } from '@/lib/consultation/complete-from-sale';
 import { errMsg } from '@/lib/utils/err';
 import { todayKST } from '@/lib/utils/kst';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /** GET /api/sales — 오프라인 판매 목록 */
 export async function GET(req: NextRequest) {
@@ -345,7 +346,7 @@ export async function POST(req: NextRequest) {
         .select('stock_quantity, raw_stock, imweb_product_no')
         .eq('id', productId)
         .single();
-      if (!prod) return;
+      if (!prod || isStockUntracked(prod)) return; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
 
       // 해당 제품의 시리얼 사용 여부 확인
       const itemsForProduct = items.filter((i) => i.product_id === productId);

@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { updateImwebStock } from '@/lib/imweb/client';
 import { errMsg } from '@/lib/utils/err';
 import { poTotals, poVatType, cleanShippingFee, type PoVatType } from '@/lib/purchasing/po-totals';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /** GET /api/purchasing/[id] — 발주 상세 */
 export async function GET(
@@ -138,7 +139,7 @@ export async function PATCH(
                 .select('stock_quantity, raw_stock, imweb_product_no')
                 .eq('id', item.product_id)
                 .single();
-              if (prod) {
+              if (prod && !isStockUntracked(prod)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
                 await db.from('products')
                   .update({ stock_quantity: (prod.stock_quantity || 0) + batch, raw_stock: (prod.raw_stock || 0) + batch })
                   .eq('id', item.product_id);

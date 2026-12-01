@@ -8,6 +8,7 @@ import { completeConsultationFromSale } from '@/lib/consultation/complete-from-s
 import { todayKST } from '@/lib/utils/kst';
 import { sendNotification } from '@/lib/notification/make-webhook';
 import { canHandoverWithSale } from '@/lib/repair/transitions';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /** PATCH /api/sales/[id] — 취소 / 결제상태 변경 / 메모 수정 */
 export async function PATCH(
@@ -88,7 +89,7 @@ export async function PATCH(
             .select('stock_quantity, raw_stock, imweb_product_no')
             .eq('id', productId)
             .single();
-          if (!prod) return;
+          if (!prod || isStockUntracked(prod)) return; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
 
           // 판매 시 raw_stock 는 '시리얼 없는 수량'만큼만 차감됐다 → 취소 시 딱 그만큼만 복원.
           // ⚠️ 시리얼 수는 위 복원 루프가 offline_sale_id 를 null 로 지우기 '전'에 가져온 serials 에서 센다.
@@ -215,7 +216,7 @@ export async function PATCH(
             .select('stock_quantity, raw_stock, imweb_product_no')
             .eq('id', productId)
             .single();
-          if (!prod) return;
+          if (!prod || isStockUntracked(prod)) return; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
 
           // (취소와 동일 fix) 시리얼 판매분은 raw_stock 을 안 건드렸으므로, 시리얼 없는 수량만큼만 복원.
           // serials 는 offline_sale_id 를 null 로 지우기 전 값 → 여기서 상품별 시리얼 수를 센다.
@@ -738,7 +739,7 @@ export async function PATCH(
           const restoreQty = qty - serialRet - nonserialRet;            // 판매가능으로 복원할 수량
           if (restoreQty > 0) {
             const { data: prod } = await db.from('products').select('stock_quantity, raw_stock').eq('id', productId).single();
-            if (prod) {
+            if (prod && !isStockUntracked(prod)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
               const hadSerials = oldSerials?.some((s: { product_id: string }) => s.product_id === productId);
               const updateData: Record<string, unknown> = { stock_quantity: (prod.stock_quantity || 0) + restoreQty };
               if (!hadSerials) updateData.raw_stock = (prod.raw_stock || 0) + restoreQty;
@@ -902,7 +903,7 @@ export async function PATCH(
       }
       for (const [productId, qty] of Object.entries(newQtyMap)) {
         const { data: prod } = await db.from('products').select('stock_quantity, raw_stock, imweb_product_no').eq('id', productId).single();
-        if (!prod) continue;
+        if (!prod || isStockUntracked(prod)) continue; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
         const hasSerials = newItems.some((it) => it.product_id === productId && ((it.serial_ids && it.serial_ids.length > 0) || (it.manual_serials && it.manual_serials.length > 0)));
         const newStock = Math.max(0, (prod.stock_quantity || 0) - qty);
         const updateData: Record<string, unknown> = { stock_quantity: newStock };

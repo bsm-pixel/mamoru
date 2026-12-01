@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient, createServiceClient } from '@/lib/supabase/server';
 import { insertReturn } from '@/lib/returns/insert-return';
 import { errMsg } from '@/lib/utils/err';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /**
  * POST /api/orders/[id]/exchange — 아임웹 주문 제품 교환 (매출/카드 불변, 상품·재고만 스왑)
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // 🚨 시리얼 in_stock→sold = 판매가능 재고 소진 → stock_quantity −soldCount (raw 불변).
         //   stock_quantity는 저장 컬럼이라 명시 차감 필요(빠뜨리면 현재고가 +1씩 부풀어 드리프트).
         const { data: p } = await db.from('products').select('stock_quantity, sku, name').eq('id', n.product_id).single();
-        if (p) {
+        if (p && !isStockUntracked(p)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
           await db.from('products').update({
             stock_quantity: Math.max(0, (p.stock_quantity || 0) - soldCount), updated_at: now,
           }).eq('id', n.product_id);
@@ -136,10 +137,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // 비시리얼: 보관(raw)에서 진짜 차감
         const { data: p } = await db.from('products').select('raw_stock, stock_quantity, sku, name').eq('id', n.product_id).single();
         if (!p) return NextResponse.json({ error: `제품(${n.product_id})을 찾을 수 없습니다` }, { status: 404 });
-        if ((p.raw_stock || 0) < n.qty) {
+        if (!isStockUntracked(p) && (p.raw_stock || 0) < n.qty) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
           return NextResponse.json({ error: `${p.sku || p.name || '제품'} 보관재고 부족(보관 ${p.raw_stock || 0} < ${n.qty})` }, { status: 400 });
         }
-        await db.from('products').update({
+        if (!isStockUntracked(p)) await db.from('products').update({
           raw_stock: (p.raw_stock || 0) - n.qty,
           stock_quantity: Math.max(0, (p.stock_quantity || 0) - n.qty),
           updated_at: now,

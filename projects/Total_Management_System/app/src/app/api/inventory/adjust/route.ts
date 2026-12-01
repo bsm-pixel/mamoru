@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { updateImwebStock } from '@/lib/imweb/client';
 import { errMsg } from '@/lib/utils/err';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /**
  * POST /api/inventory/adjust — 재고 수동 조정
@@ -39,6 +40,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '제품을 찾을 수 없습니다' }, { status: 404 });
     }
 
+    if (isStockUntracked(product)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
+      return NextResponse.json({ error: '재고 관리를 꺼 둔 제품입니다 — 제품 상세에서 재고 관리를 켠 뒤 조정해 주세요' }, { status: 400 });
+    }
     const newQty = (product.stock_quantity || 0) + quantity;
     const newRaw = (product.raw_stock || 0) + quantity; // 보관창고에도 반영
     if (newQty < 0) {

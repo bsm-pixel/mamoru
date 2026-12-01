@@ -11,6 +11,7 @@ import { matchOrCreateCustomer } from '@/lib/customer/match-or-create';
 import { sendNotification } from '@/lib/notification/make-webhook';
 import { subDays } from 'date-fns';
 import { after } from 'next/server';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /** 재고 차감이 필요한 상태 (결제 완료 이상) */
 const STOCK_DEDUCT_STATUSES: OrderStatus[] = ['pay_done', 'preparing', 'ready_to_ship', 'shipping', 'delivered', 'confirmed'];
@@ -419,7 +420,7 @@ async function adjustOrderStock(supabase: any, orderId: string, action: 'deduct'
       .eq('imweb_product_no', item.imweb_product_no)
       .single();
 
-    if (!product) continue;
+    if (!product || isStockUntracked(product)) continue; // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
 
     const qty = item.quantity;
     const stockDelta = action === 'deduct' ? -qty : qty;

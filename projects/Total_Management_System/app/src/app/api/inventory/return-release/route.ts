@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { updateImwebStock } from '@/lib/imweb/client';
 import { errMsg } from '@/lib/utils/err';
+import { isStockUntracked } from '@/lib/inventory/untracked';
 
 /**
  * 반품창고 검수 후 처리 (2026-10-14)
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
       }
       label = `시리얼 ${moved.serial_number}`;
 
-      if (action === 'restock') {
+      if (action === 'restock' && !isStockUntracked(product)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
         // in_stock 시리얼 +1 → 현재고 +1 (보관 raw_stock 은 그대로)
         const { error } = await db.from('products')
           .update({ stock_quantity: (product.stock_quantity || 0) + 1, updated_at: new Date().toISOString() })
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
       const ret = product.return_stock || 0;
       if (ret < 1) return NextResponse.json({ error: '반품창고 재고가 없습니다' }, { status: 409 });
       const update: Record<string, unknown> = { return_stock: ret - 1, updated_at: new Date().toISOString() };
-      if (action === 'restock') {
+      if (action === 'restock' && !isStockUntracked(product)) { // 58번: 재고 미사용(-1)은 재고를 건드리지 않는다
         update.raw_stock = (product.raw_stock || 0) + 1;
         update.stock_quantity = (product.stock_quantity || 0) + 1;
       }
