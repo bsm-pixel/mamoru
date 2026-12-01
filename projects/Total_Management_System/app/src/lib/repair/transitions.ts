@@ -44,7 +44,8 @@ export function isValidRepairTransition(from: RepairStatus, to: RepairStatus): b
  *   작업이 끝났거나 진행 중이고, 송장이 없고, 매장 방문 건이 아니어야 한다(방문 건은 「고객 전달 완료」로 따로 끝난다).
  */
 export function canHandoverWithSale(r: { status: string; invoice_number?: string | null; proceed_type?: string | null }): boolean {
-  return ['repairing', 'ready_to_ship'].includes(r.status) && !r.invoice_number && r.proceed_type !== '직접방문';
+  // 2026-12-01 출장 맡김(출장수거)만 — 매장에서 맡아 택배로 돌려보내는 건(직접발송 흐름)은 제품을 건넬 때 같이 닫으면 안 된다
+  return ['repairing', 'ready_to_ship'].includes(r.status) && !r.invoice_number && r.proceed_type === '출장수거';
 }
 
 /** 상태 순서 (진행도 계산용) — payment_confirmed 제거 */

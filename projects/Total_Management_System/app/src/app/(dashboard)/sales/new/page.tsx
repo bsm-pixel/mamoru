@@ -115,6 +115,8 @@ function NewSaleContent() {
   const [repShipping, setRepShipping] = useState(false); // 복원수리 배송비 3,000원 포함 여부
   // 165: 가위를 맡아 감(출장 현장 수거) → 저장 시 복원수리 건 자동 생성 + 맡김 확인 알림톡. 끄면 매출 줄만 남는다(현장 즉시 수리 등)
   const [repTakeAway, setRepTakeAway] = useState(true);
+  // 2026-12-01 매장에서 가위를 맡아 두고 택배로 돌려보냄 → 복원수리 접수(직접발송 흐름 · 접수 알림톡 없음). 매장은 당일 수리가 많아 기본 꺼짐
+  const [repStoreKeep, setRepStoreKeep] = useState(false);
   // 2026-11-27 추가 작업 — 날 변형 교정 · 날 교체처럼 표준 단가에 안 맞는 수리비. 거래처 매출 창의 「추가 항목」과 같은 방식(1줄 = 이름 + 금액)
   //   전엔 「직접 입력」의 [복원수리] 버튼으로 넣었다(수리비가 두 곳으로 나뉘어 헷갈림) → 복원수리 입력 한 곳으로 모은다
   const [repExtras, setRepExtras] = useState<Array<{ name: string; price: number }>>([]);
@@ -390,10 +392,11 @@ function NewSaleContent() {
     const phoneForRepair = selectedCustomer?.phone || customerPhone.trim();
     // 2026-11-09 출장 채널일 때만 수거 접수 (매장 손님이 두고 간 가위는 복원수리 접수에서 따로 받는다)
     // 2026-11-27 추가 작업만 넣고 「수거했어요」를 켜 두면 접수가 안 만들어진다(자루 수 0) → 조용히 넘어가지 않고 막는다
-    if (hasRepair && repTakeAway && saleChannel === 'field' && repairQty === 0) {
+    const keepScissors = (saleChannel === 'field' && repTakeAway) || (saleChannel === 'store' && repStoreKeep);
+    if (hasRepair && keepScissors && repairQty === 0) {
       toast.error('수거한 가위 자루 수를 마모루 · 타사 칸에 넣어 주세요 (추가 작업은 금액만 더합니다)'); return;
     }
-    const takeAway = repairQty > 0 && repTakeAway && saleChannel === 'field';
+    const takeAway = repairQty > 0 && keepScissors;
     if (takeAway && !phoneForRepair) { toast.error('가위를 수거하려면 고객 연락처가 필요합니다'); return; }
 
     // 176 입고 대기 — 재고보다 많이 담은 제품(시리얼 안 고른 줄)이 있으면 등록 전에 묻는다.
@@ -578,12 +581,12 @@ ${lines}
   const unsavedGuard = useUnsavedGuard(!createSale.isPending && !createSale.isSuccess && (cart.length > 0 || hasRepair || !!customerName.trim() || !!memo.trim()));
 
   // 2026-11-21 임시 저장 — 창을 닫거나 새로고침해도 이어서 쓰기. 상담 · 계약서에서 넘어온 입력(주소에 값이 붙은 경우)은 건드리지 않는다
-  const draftSnapshot = { cart, selectedCustomer, rep, repExtras, repShipping, repTakeAway, customerName, customerPhone, paymentMethod, paymentStatus, depositAmount, saleChannel, discount, memo, mixedCard, mixedCash, mixedTransfer };
+  const draftSnapshot = { cart, selectedCustomer, rep, repExtras, repShipping, repTakeAway, repStoreKeep, customerName, customerPhone, paymentMethod, paymentStatus, depositAmount, saleChannel, discount, memo, mixedCard, mixedCash, mixedTransfer };
   const draft = useFormDraft('sale-new', 1, draftSnapshot, cart.length > 0 || hasRepair || !!customerName.trim() || !!memo.trim(), !contractId && !fromConsultationId);
   const resumeDraft = () => {
     const d = draft.take();
     if (!d) return;
-    setCart(d.cart); setSelectedCustomer(d.selectedCustomer); setRep(d.rep); setRepExtras(d.repExtras || []); setRepShipping(d.repShipping); setRepTakeAway(d.repTakeAway);
+    setCart(d.cart); setSelectedCustomer(d.selectedCustomer); setRep(d.rep); setRepExtras(d.repExtras || []); setRepShipping(d.repShipping); setRepTakeAway(d.repTakeAway); setRepStoreKeep(!!(d as { repStoreKeep?: boolean }).repStoreKeep);
     setCustomerName(d.customerName); setCustomerPhone(d.customerPhone); setPaymentMethod(d.paymentMethod); setPaymentStatus(d.paymentStatus);
     setDepositAmount(d.depositAmount); setSaleChannel(d.saleChannel); setDiscount(d.discount); setMemo(d.memo);
     setMixedCard(d.mixedCard); setMixedCash(d.mixedCash); setMixedTransfer(d.mixedTransfer);
@@ -932,7 +935,22 @@ ${lines}
                     </span>
                   </label>
                 )}
-                {hasRepair && saleChannel !== 'field' && (
+                {/* 2026-12-01 매장에서 맡아 두고 택배로 돌려보냄 → 복원수리 접수(직접발송 흐름) · 꼬리표 · 출고 추적 */}
+                {hasRepair && saleChannel === 'store' && (
+                  <label className="flex items-start gap-2 p-3 rounded-lg border border-neutral-200 bg-white cursor-pointer" data-store-keep>
+                    <input type="checkbox" checked={repStoreKeep} onChange={(e) => setRepStoreKeep(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 accent-neutral-900 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-neutral-800">가위를 맡아 두고 택배로 돌려보내요 — 복원수리 접수 함께 만들기</span>
+                      <span className="block text-[11px] text-neutral-500 leading-relaxed mt-0.5">
+                        {repStoreKeep
+                          ? '저장하면 복원수리 「진행중」에 건이 바로 생깁니다(직접발송과 같은 흐름: 작업 → 송장 → 출고 알림톡). 접수 알림톡은 보내지 않습니다. 판매 상세에서 꼬리표를 뽑을 수 있습니다.'
+                          : '그 자리에서 수리해 건넨 경우 — 매출만 기록하고 복원수리 접수는 만들지 않습니다.'}
+                      </span>
+                    </span>
+                  </label>
+                )}
+                {hasRepair && saleChannel !== 'field' && saleChannel !== 'store' && (
                   <p className="text-[11px] text-neutral-400 leading-relaxed break-keep">
                     매출만 기록됩니다. 출장에서 가위를 수거했다면 판매 채널을 「출장」으로 고르세요 — 복원수리 접수가 함께 만들어집니다.
                   </p>

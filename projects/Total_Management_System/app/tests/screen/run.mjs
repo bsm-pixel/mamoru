@@ -754,6 +754,25 @@ async function pcChecks(browser) {
     if (bad.length) fail('후기 요청 보낸 판매 — 보낸 시각 · 다시 보내기', bad.join(' / ')); else ok('후기 요청 보낸 판매 — 「후기 요청 보냄」 시각과 「다시 보내기」가 보임');
   }
 
+  // 함께 맡은 가위 꼬리표 (2026-12-01) — 판매 상세에서 시리얼 라벨처럼 바로 [꼬리표] → 출력 창
+  await open(page, '/sales');
+  {
+    const bad = [];
+    await sleep(600);
+    const row = await page.evaluateHandle(() => { const all = Array.from(document.querySelectorAll('main *')).filter((e) => (e.textContent || '').includes('점검판매')); return all.find((e) => !Array.from(e.children).some((c) => (c.textContent || '').includes('점검판매'))); });
+    if (!row.asElement()) bad.push('판매 줄을 못 찾음');
+    else {
+      await row.asElement().click();
+      try {
+        await page.waitForSelector('[data-sale-repair-tag]', { timeout: 6000 });
+        await page.click('[data-sale-repair-tag]');
+        await page.waitForFunction(() => /꼬리표 출력 ·/.test(document.body.textContent || '') && /AS-CHECK-0002|점검판매/.test(document.body.textContent || ''), { timeout: 8000 });
+        await page.keyboard.press('Escape');
+      } catch { bad.push('「함께 맡은 가위」 옆 [꼬리표] 또는 출력 창이 안 뜸'); }
+    }
+    if (bad.length) fail('함께 맡은 가위 — 판매 상세 꼬리표', bad.join(' / ')); else ok('함께 맡은 가위 — 판매 상세에서 [꼬리표] → 꼬리표 출력 창');
+  }
+
   // 5초 되돌리기 — 반품 취소를 누르고 [되돌리기] 를 누르면 취소되지 않는다 (2026-11-21)
   await open(page, '/returns');
   {

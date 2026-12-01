@@ -10,6 +10,7 @@ import { sendNotification } from '@/lib/notification/make-webhook';
 import { canHandoverWithSale } from '@/lib/repair/transitions';
 import { isStockUntracked } from '@/lib/inventory/untracked';
 import { fulfillSaleAwaiting, clearSaleAwaiting } from '@/lib/sales/awaiting';
+import { createFieldRepairFromSale } from '@/lib/repair/intake';
 
 /** PATCH /api/sales/[id] — 취소 / 결제상태 변경 / 메모 수정 */
 export async function PATCH(
@@ -44,6 +45,46 @@ export async function PATCH(
       }
       const n = await fulfillSaleAwaiting(db, id, updateImwebStock);
       return NextResponse.json({ success: true, action: 'awaiting_fulfilled', qty: n });
+    }
+
+    // --- 2026-12-01 맡은 가위 접수 만들기 — 복원수리 줄은 있는데 접수 건이 없는 판매(매장에서 맡고 접수를 안 만든 경우)
+    //   판매 등록 때의 「가위 맡아 둠」과 같은 접수(판매 연결 · 결제는 판매 · 매출 이중 집계 없음). 출장이면 출장수거, 그 밖은 직접발송 흐름 · 알림톡 없음
+    if (action === 'create_linked_repair') {
+      if (sale.cancelled_at || sale.returned_at) {
+        return NextResponse.json({ error: '취소 · 반품된 판매입니다' }, { status: 400 });
+      }
+      const { data: linked } = await db.from('repairs').select('as_id').eq('sale_id', id).limit(1);
+      if (linked && linked.length > 0) {
+        return NextResponse.json({ error: `이미 접수가 있습니다 (${linked[0].as_id})` }, { status: 409 });
+      }
+      if (!sale.customer_phone?.trim()) {
+        return NextResponse.json({ error: '고객 연락처가 없어 접수를 만들 수 없습니다 — 판매에 연락처를 먼저 넣어 주세요' }, { status: 400 });
+      }
+      const { data: its } = await db.from('offline_sale_items').select('product_name, category, quantity, total_price').eq('sale_id', id);
+      const rs = ((its || []) as Array<{ product_name: string; category: string | null; quantity: number; total_price: number }>).filter((i) => i.category === 'RS');
+      // 판매 입력의 복원수리 줄 이름 규칙: 「복원수리 (마모루)」 · 「복원수리 (타사)」(옛 「(타사제품)」 포함) · 「배송비」 · 추가 작업
+      const qtyOther = rs.filter((i) => i.product_name.startsWith('복원수리 (') && i.product_name.includes('타사')).reduce((n, i) => n + (i.quantity || 0), 0);
+      const qtyMamoru = rs.filter((i) => i.product_name.startsWith('복원수리 (') && !i.product_name.includes('타사')).reduce((n, i) => n + (i.quantity || 0), 0);
+      if (qtyMamoru + qtyOther === 0) {
+        return NextResponse.json({ error: '복원수리 자루 수가 없는 판매입니다' }, { status: 400 });
+      }
+      const shippingFee = rs.filter((i) => i.product_name === '배송비').reduce((n, i) => n + (i.total_price || 0), 0);
+      const serviceCost = rs.filter((i) => i.product_name !== '배송비').reduce((n, i) => n + (i.total_price || 0), 0);
+      const r = await createFieldRepairFromSale(db, {
+        saleId: id,
+        saleNumber: sale.sale_number,
+        customerId: sale.customer_id || null,
+        name: sale.customer_name,
+        phone: sale.customer_phone.trim(),
+        qtyMamoru,
+        qtyOther,
+        serviceCost,
+        shippingFee,
+        paid: sale.payment_status === 'paid',
+        paymentMethod: sale.payment_method || null,
+        kind: sale.sale_channel === 'field' ? 'field' : 'store',
+      });
+      return NextResponse.json({ success: true, action: 'linked_repair_created', asId: r.asId });
     }
 
     // --- A) 판매 취소 ---

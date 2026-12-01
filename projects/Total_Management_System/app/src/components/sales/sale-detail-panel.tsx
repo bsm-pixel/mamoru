@@ -16,7 +16,7 @@ import { CustomerNotes } from '@/components/shared/customer-notes';
 import { formatKRW, formatDate, formatPhone, formatDateTimeShort, formatDateFull } from '@/lib/utils/format';
 import { isB2BCustomerType } from '@/lib/sales/customer-type';
 import { RefreshCw, Undo2, Wrench, Hash, Ban, CheckCircle, AlertTriangle, Pencil, Save, FileText, Printer, Download, Truck, Package, ClipboardList, Copy, Link2, MapPin } from 'lucide-react';
-import { PrepSheetModal, LabelPrintModal } from '@/components/lazy-modals';
+import { PrepSheetModal, LabelPrintModal, RepairTagPrintModal } from '@/components/lazy-modals';
 import { StatusStepper } from '@/components/ui/status-stepper';
 import { DeliveryTracker } from '@/components/orders/delivery-tracker';
 import { COURIER_OPTIONS, COURIER_LOTTE, COURIER_DIRECT, isAlpsTrackable, courierLabel } from '@/lib/shipping/couriers';
@@ -140,6 +140,9 @@ export function SaleDetailPanel({ saleId }: Props) {
   const { data: saleReturns = [] } = useSaleReturns(saleId);
   // 2026-11-12 출장 맡김으로 함께 맡은 가위(repairs.sale_id) — 아직 송장이 없으면 「같이 보내기」 안내
   const { data: saleRepairs = [] } = useSaleRepairs(saleId);
+  // 2026-12-01 함께 맡은 가위 꼬리표 출력(가위마다 1장) · 접수 건 없이 등록된 판매에 접수 만들기
+  const [tagRepair, setTagRepair] = useState<{ id: string; name: string; asId: string; count: number } | null>(null);
+  const [makingRepair, setMakingRepair] = useState(false);
   const pendingRepairs = saleRepairs.filter((r) => !r.invoice_number && !r.shipped_at && !['shipped', 'delivered', 'completed', 'cancelled'].includes(r.status));
   // 2026-11-22 [고객 수령 완료] 때 같이 건넬 수 있는 가위(작업중 · 작업완료, 송장 없음) / 아직 작업 전이라 남는 가위
   const handoverRepairs = pendingRepairs.filter((r) => canHandoverWithSale(r));
@@ -436,14 +439,45 @@ export function SaleDetailPanel({ saleId }: Props) {
       {saleRepairs.length > 0 && (
         <div className="space-y-1.5">
           {saleRepairs.map((r) => (
-            <Link key={r.id} href={`/repairs/${r.id}`}
-              className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 hover:bg-stone-50 transition">
-              <span className="text-sm min-w-0 truncate">🔗 함께 맡은 가위 <span className="font-mono text-xs text-neutral-500">{r.as_id}</span></span>
-              <span className="shrink-0 text-[11px] font-semibold text-neutral-600">
-                {r.invoice_number || r.shipped_at ? '출고됨' : (REPAIR_STATUS_LABEL[r.status] || r.status)}
-              </span>
-            </Link>
+            <div key={r.id} className="flex items-center gap-1.5">
+              <Link href={`/repairs/${r.id}`}
+                className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 hover:bg-stone-50 transition">
+                <span className="text-sm min-w-0 truncate">🔗 함께 맡은 가위 <span className="font-mono text-xs text-neutral-500">{r.as_id}</span></span>
+                <span className="shrink-0 text-[11px] font-semibold text-neutral-600">
+                  {r.invoice_number || r.shipped_at ? '출고됨' : (REPAIR_STATUS_LABEL[r.status] || r.status)}
+                </span>
+              </Link>
+              {/* 2026-12-01 꼬리표 — 시리얼 라벨처럼 판매 화면에서 바로(가위마다 1장) */}
+              <button type="button" data-sale-repair-tag
+                onClick={() => setTagRepair({ id: r.id, name: r.name || s.customer_name, asId: r.as_id, count: (r.qty_mamoru || 0) + (r.qty_other || 0) })}
+                title="복원수리 꼬리표 출력(가위마다 1장)"
+                className="shrink-0 flex items-center gap-1 h-[38px] px-2.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 transition">
+                <Printer size={12} /> 꼬리표
+              </button>
+            </div>
           ))}
+        </div>
+      )}
+
+      {/* 2026-12-01 복원수리 줄은 있는데 접수 건이 없는 판매(매장에서 맡았는데 접수를 안 만든 경우) → 지금 만들기 */}
+      {!s.cancelled_at && !s.returned_at && saleRepairs.length === 0
+        && (items as OfflineSaleItem[]).some((it) => String((it as Record<string, unknown>).category || '') === 'RS' && /복원수리 \(/.test(it.product_name)) && (
+        <div className="rounded-lg border border-dashed border-neutral-300 px-3 py-2.5 flex items-center justify-between gap-2" data-make-sale-repair>
+          <span className="text-xs text-neutral-600 min-w-0">가위를 맡아 두셨나요? 복원수리 접수를 만들면 꼬리표 · 작업 · 출고를 추적합니다.</span>
+          <button type="button" disabled={makingRepair}
+            onClick={async () => {
+              if (!(await confirmAsk('맡은 가위로 복원수리 접수를 만들까요?\n작업 → 송장 → 출고 흐름(직접발송과 같음)으로 진행합니다. 결제는 이 판매로 끝나 있고, 접수 알림톡은 보내지 않습니다.', { confirmLabel: '접수 만들기' }))) return;
+              setMakingRepair(true);
+              try {
+                const res = await fetch(`/api/sales/${saleId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_linked_repair' }) });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) { toast.error(d.error || '접수 만들기 실패'); return; }
+                toast.success(`복원수리 접수 ${d.asId} 생성 — 꼬리표를 뽑으세요`);
+                queryClient.invalidateQueries({ queryKey: ['repairs'] });
+                queryClient.invalidateQueries({ queryKey: ['repair-tabs'] });
+              } finally { setMakingRepair(false); }
+            }}
+            className="shrink-0 px-2.5 py-1.5 rounded-md bg-neutral-900 text-white text-xs font-semibold disabled:opacity-50">맡은 가위 접수 만들기</button>
         </div>
       )}
 
@@ -1201,6 +1235,14 @@ export function SaleDetailPanel({ saleId }: Props) {
           saleId={saleId}
           onClose={() => setShowEditModal(false)}
           rebuildSale={rebuildSale}
+        />
+      )}
+
+      {/* 2026-12-01 함께 맡은 가위 꼬리표 */}
+      {tagRepair && (
+        <RepairTagPrintModal
+          entries={[{ id: tagRepair.id, name: tagRepair.name, asId: tagRepair.asId, defaultCount: tagRepair.count || 1 }]}
+          onClose={() => setTagRepair(null)}
         />
       )}
 

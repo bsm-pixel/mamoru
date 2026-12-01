@@ -468,7 +468,8 @@ export function useCreateSale() {
         queryClient.invalidateQueries({ queryKey: ['consultation'] });
       }
       // 165: 출장 맡김 → 복원수리 건 자동 생성 결과 (실패해도 판매는 저장됨)
-      if (data.repairAsId) toast.success(`복원수리 접수 ${data.repairAsId} 생성 · 수거 확인 알림톡`);
+      // 2026-12-01 매장 맡김은 접수 알림톡 없음(사장님 결정)
+      if (data.repairAsId) toast.success(`복원수리 접수 ${data.repairAsId} 생성${variables.sale.sale_channel === 'field' ? ' · 수거 확인 알림톡' : ' · 판매 상세에서 꼬리표 출력'}`);
       if (data.repairError) toast.error(`복원수리 접수 생성 실패 — 복원수리 목록에서 직접 확인하세요: ${data.repairError}`, { duration: 8000 });
       invalidateFinancialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['repair-tabs'] });

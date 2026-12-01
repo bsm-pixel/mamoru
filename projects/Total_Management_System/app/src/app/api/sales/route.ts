@@ -99,7 +99,8 @@ export async function POST(req: NextRequest) {
     const frQtyM = Math.max(0, Math.floor(Number(fieldRepair?.qty_mamoru) || 0));
     const frQtyO = Math.max(0, Math.floor(Number(fieldRepair?.qty_other) || 0));
     // 2026-11-09 출장 채널만 — 화면이 아닌 경로로 다른 채널에 실려 와도 출장수거 건을 만들지 않는다
-    const wantsFieldRepair = !!fieldRepair && frQtyM + frQtyO > 0 && sale.sale_channel === 'field';
+    // 2026-12-01 매장(store)도 — 매장에서 맡아 택배로 돌려보내는 건(직접발송 흐름 · 접수 알림톡 없음)
+    const wantsFieldRepair = !!fieldRepair && frQtyM + frQtyO > 0 && (sale.sale_channel === 'field' || sale.sale_channel === 'store');
     if (wantsFieldRepair && !sale.customer_phone?.trim()) {
       return NextResponse.json({ error: '가위를 수거하려면 고객 연락처가 필요합니다' }, { status: 400 });
     }
@@ -441,6 +442,7 @@ export async function POST(req: NextRequest) {
           shippingFee,
           paid: paymentStatus === 'paid',
           paymentMethod: sale.payment_method || null,
+          kind: sale.sale_channel === 'store' ? 'store' : 'field',
         });
         repairAsId = r.asId;
       } catch (e) {

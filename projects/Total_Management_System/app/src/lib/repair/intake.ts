@@ -252,9 +252,12 @@ export interface FieldRepairFromSaleInput {
   shippingFee: number;      // 판매 RS 줄의 '배송비'
   paid: boolean;            // 판매 결제 상태가 paid 인가
   paymentMethod: string | null;
+  /** 2026-12-01 어디서 맡았나 — field: 출장 현장(출장수거 · 맡김 확인 알림톡) / store: 매장에서 맡아 택배로 돌려보냄(직접발송 흐름 · 접수 알림톡 없음, 사장님 결정) */
+  kind?: 'field' | 'store';
 }
 
 export async function createFieldRepairFromSale(db: Db, input: FieldRepairFromSaleInput) {
+  const isStore = input.kind === 'store';
   const name = input.name.trim();
   const phone = input.phone.trim();
   const phoneNorm = phone.replace(/\D/g, '');
@@ -278,7 +281,7 @@ export async function createFieldRepairFromSale(db: Db, input: FieldRepairFromSa
     as_id: asId,
     name,
     phone,
-    proceed_type: '출장수거',
+    proceed_type: isStore ? '직접발송' : '출장수거', // 매장 맡김 = 택배 반송 흐름(직접발송과 같음)
     postcode: addr?.postcode || null,
     address: addr?.address_road || null,
     address_detail: addr?.address_detail || null,
@@ -299,11 +302,12 @@ export async function createFieldRepairFromSale(db: Db, input: FieldRepairFromSa
   await db.from('repair_history').insert({
     repair_id: repair.id,
     to_status: 'repairing',
-    note: `출장 현장 수거 — 판매 ${input.saleNumber} 에서 접수 · 즉시 입고·작업중${input.paid ? ' (현장 결제 완료)' : ''}`,
+    note: `${isStore ? '매장에서 맡김(택배로 돌려보냄)' : '출장 현장 수거'} — 판매 ${input.saleNumber} 에서 접수 · 즉시 입고·작업중${input.paid ? ' (현장 결제 완료)' : ''}`,
   });
 
   // 맡김 확인 알림톡 — 사장님 본인 등록이라 앱 푸시 없음. 웹훅 미설정(검수 전)이면 sendNotification 이 건너뛴다
   let notified = false;
+  if (isStore) return { repair, asId, notified }; // 매장 맡김: 접수 알림톡 없음(손님이 직접 맡김) — 출고 알림톡은 출고 때 그대로
   try {
     const r = await sendNotification({
       template: 'as_field_received',

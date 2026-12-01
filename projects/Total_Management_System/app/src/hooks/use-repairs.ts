@@ -540,6 +540,10 @@ export interface SaleRepairRef {
   invoice_number: string | null;
   shipped_at: string | null;
   proceed_type: string | null;
+  /** 2026-12-01 꼬리표 출력용 */
+  name?: string | null;
+  qty_mamoru?: number | null;
+  qty_other?: number | null;
 }
 
 /**
@@ -570,7 +574,7 @@ export function useSaleRepairs(saleId: string | null | undefined) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const db = createClient() as any;
       const { data } = await db.from('repairs')
-        .select('id, as_id, status, invoice_number, shipped_at, proceed_type')
+        .select('id, as_id, status, invoice_number, shipped_at, proceed_type, name, qty_mamoru, qty_other')
         .eq('sale_id', saleId)
         .order('created_at', { ascending: false });
       return data || [];
