@@ -60,6 +60,7 @@ export function useCreatePurchaseOrder() {
       vat_type?: 'included' | 'separate' | 'none';
       currency?: string;
       exchange_rate?: number;
+      shipping_fee?: number; // 175 배송비(원, 별도)
       items: Array<{
         product_id?: string;
         product_name: string;
@@ -105,6 +106,7 @@ export function useUpdatePurchaseOrder() {
       vat_type?: string;
       currency?: string;
       exchange_rate?: number;
+      shipping_fee?: number; // 175 배송비(원, 별도)
       items?: Array<{ product_id?: string; product_name: string; sku?: string; quantity: number; unit_price: number }>;
       received_items?: Array<{ id: string; received_quantity: number }>; // 입고검수 실수령 수량
     }) => {

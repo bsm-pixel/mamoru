@@ -92,6 +92,9 @@ export function POPrintModal({ purchaseId, onClose }: Props) {
     vat = itemTotal - supply;
     payment = itemTotal;
   }
+  // 175 배송비(별도) — 발주 총액에 포함되므로 인쇄 합계에도 더한다 (2026-12-01)
+  const shipFee = Number((po as Record<string, unknown>).shipping_fee || 0);
+  payment += shipFee;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" {...backdropClose(onClose)}>
@@ -174,6 +177,11 @@ export function POPrintModal({ purchaseId, onClose }: Props) {
               {vatType !== 'none' && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: '12px' }}>
                   <span>부가세 (10%)</span><span>{formatKRW(vat)}</span>
+                </div>
+              )}
+              {shipFee > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: '12px' }}>
+                  <span>배송비 (별도)</span><span>{formatKRW(shipFee)}</span>
                 </div>
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0 0', fontSize: '14px', fontWeight: 700, borderTop: '2px solid #333', marginTop: '4px' }}>

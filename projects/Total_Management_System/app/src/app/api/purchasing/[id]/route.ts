@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { updateImwebStock } from '@/lib/imweb/client';
 import { errMsg } from '@/lib/utils/err';
+import { poTotals, poVatType, cleanShippingFee, type PoVatType } from '@/lib/purchasing/po-totals';
 
 /** GET /api/purchasing/[id] — 발주 상세 */
 export async function GET(
@@ -158,19 +159,10 @@ export async function PATCH(
           updates.received_date = current.received_date || body.received_date || now.slice(0, 10);
           // 누적이 주문과 다르면 total/balance 재계산 (받은 수량 기준)
           if (anyAdjusted) {
-            const rate = current.exchange_rate || 1;
-            const vatType = current.vat_type || (current.is_vat_included ? 'included' : 'none');
-            const krwTotal = Math.round(foreignTotalCum * rate);
-            let newTotal = krwTotal;
-            if (vatType === 'separate') {
-              const vatAmt = Math.round(krwTotal * 0.1);
-              updates.supply_amount = krwTotal; updates.vat_amount = vatAmt; newTotal = krwTotal + vatAmt;
-            } else if (vatType === 'none') {
-              updates.supply_amount = krwTotal; updates.vat_amount = 0; newTotal = krwTotal;
-            } else {
-              const supplyAmt = Math.round(krwTotal / 1.1);
-              updates.supply_amount = supplyAmt; updates.vat_amount = krwTotal - supplyAmt; newTotal = krwTotal;
-            }
+            // 받은 수량 기준 — 배송비는 그대로 더한다 (2026-12-01 계산 한 곳)
+            const t = poTotals({ foreignItemsTotal: foreignTotalCum, rate: current.exchange_rate, vatType: poVatType(current), shippingFee: current.shipping_fee });
+            updates.supply_amount = t.supply; updates.vat_amount = t.vat;
+            const newTotal = t.total;
             updates.total_amount = newTotal;
             updates.balance_amount = current.balance_paid_at ? 0 : Math.max(0, newTotal - (current.deposit_amount || 0));
           }
@@ -212,33 +204,33 @@ export async function PATCH(
     if (body.currency !== undefined) updates.currency = body.currency;
     if (body.exchange_rate !== undefined) updates.exchange_rate = body.exchange_rate;
 
-    // 부가세 유형 변경 → total_amount 재계산
-    if (body.vat_type !== undefined && body.vat_type !== current.vat_type) {
+    // 175 배송비 — 잔금 지불·취소 뒤엔 못 바꾼다
+    const shippingChanged = body.shipping_fee !== undefined && cleanShippingFee(body.shipping_fee) !== cleanShippingFee(current.shipping_fee);
+    if (body.shipping_fee !== undefined) {
+      const n = Number(body.shipping_fee);
+      if (body.shipping_fee !== null && (!Number.isFinite(n) || n < 0)) {
+        return NextResponse.json({ error: '배송비는 0원 이상 숫자로 적어 주세요' }, { status: 400 });
+      }
+      if (shippingChanged && (current.status === 'balance_paid' || current.status === 'cancelled' || current.balance_paid_at)) {
+        return NextResponse.json({ error: '잔금 지불·취소 이후에는 배송비를 바꿀 수 없습니다' }, { status: 400 });
+      }
+      if (shippingChanged) updates.shipping_fee = cleanShippingFee(body.shipping_fee);
+    }
+    const shipNow = shippingChanged ? cleanShippingFee(body.shipping_fee) : cleanShippingFee(current.shipping_fee);
+
+    // 부가세 유형 변경 → total_amount 재계산 (계산은 po-totals 한 곳 · 배송비 포함)
+    const vatChanged = body.vat_type !== undefined && body.vat_type !== current.vat_type;
+    if (vatChanged) {
       updates.vat_type = body.vat_type;
       updates.is_vat_included = body.vat_type === 'included';
       // 품목 합계 재조회
       const { data: poItems } = await db.from('purchase_order_items').select('quantity, unit_price').eq('po_id', id);
       const foreignTotal = (poItems || []).reduce((s: number, i: { quantity: number; unit_price: number }) => s + i.quantity * i.unit_price, 0);
-      const rate = updates.exchange_rate || current.exchange_rate || 1;
-      const krwTotal = Math.round(foreignTotal * rate);
-      let newTotal = krwTotal;
-      if (body.vat_type === 'separate') {
-        const vatAmt = Math.round(krwTotal * 0.1);
-        updates.supply_amount = krwTotal;
-        updates.vat_amount = vatAmt;
-        newTotal = krwTotal + vatAmt;
-      } else if (body.vat_type === 'none') {
-        updates.supply_amount = krwTotal;
-        updates.vat_amount = 0;
-        newTotal = krwTotal;
-      } else {
-        const supplyAmt = Math.round(krwTotal / 1.1);
-        updates.supply_amount = supplyAmt;
-        updates.vat_amount = krwTotal - supplyAmt;
-        newTotal = krwTotal;
-      }
-      updates.total_amount = newTotal;
-      updates.balance_amount = newTotal - (current.deposit_amount || 0);
+      const t = poTotals({ foreignItemsTotal: foreignTotal, rate: (updates.exchange_rate as number) || current.exchange_rate, vatType: body.vat_type as PoVatType, shippingFee: shipNow });
+      updates.supply_amount = t.supply;
+      updates.vat_amount = t.vat;
+      updates.total_amount = t.total;
+      updates.balance_amount = t.total - (current.deposit_amount || 0);
     }
 
     // 품목 수정 — 입고 전(draft/ordered/deposit_paid)까지 허용 (공장 제작 수량이 발주와 다를 때 대응). 입고·잔금지불·취소 이후엔 차단.
@@ -266,11 +258,19 @@ export async function PATCH(
       }
 
       // 합계 재계산 (외화 → KRW 환산). 잔금 = 새 총액 − 선납 (선납이 더 크면 0 — 과지급은 화면에서 안내).
-      const rate = updates.exchange_rate || current.exchange_rate || 1;
+      //   2026-12-01 부가세 「별도」가 빠지던 문제 수정 — 계산은 po-totals 한 곳(부가세 유형 · 배송비 포함)
       const foreignTotal = newItems.reduce((s: number, i: { quantity: number; unit_price: number }) => s + i.quantity * i.unit_price, 0);
-      const krwTotal = Math.round(foreignTotal * rate);
-      updates.total_amount = krwTotal;
-      updates.balance_amount = Math.max(0, krwTotal - (current.deposit_amount || 0));
+      const t = poTotals({ foreignItemsTotal: foreignTotal, rate: (updates.exchange_rate as number) || current.exchange_rate, vatType: (updates.vat_type as PoVatType) || poVatType(current), shippingFee: shipNow });
+      updates.supply_amount = t.supply;
+      updates.vat_amount = t.vat;
+      updates.total_amount = t.total;
+      updates.balance_amount = Math.max(0, t.total - (current.deposit_amount || 0));
+    } else if (shippingChanged && !vatChanged) {
+      // 배송비만 바뀜 — 품목은 그대로(입고 뒤 받은 수량 기준 총액일 수 있다) → 차액만큼 총액·잔금을 움직인다
+      const delta = shipNow - cleanShippingFee(current.shipping_fee);
+      const newTotal = (current.total_amount || 0) + delta;
+      updates.total_amount = newTotal;
+      updates.balance_amount = Math.max(0, newTotal - (current.deposit_amount || 0));
     }
 
     if (Object.keys(updates).length === 0) {
@@ -286,6 +286,9 @@ export async function PATCH(
       .select()
       .single();
 
+    if (error && 'shipping_fee' in updates && /shipping_fee/.test(String(error.message || ''))) {
+      return NextResponse.json({ error: '배송비 칸이 아직 없습니다 — Supabase에서 175번 SQL을 먼저 실행해 주세요' }, { status: 400 });
+    }
     if (error) throw error;
 
     return NextResponse.json({ order });

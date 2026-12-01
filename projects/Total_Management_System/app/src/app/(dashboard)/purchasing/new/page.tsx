@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useProducts } from '@/hooks/use-sales';
 import { useCreatePurchaseOrder, useSupplierCatalog } from '@/hooks/use-purchasing';
 import { useSetting } from '@/hooks/use-settings';
-import { formatKRW, calcVAT, toLocalDateString } from '@/lib/utils/format';
+import { formatKRW, toLocalDateString } from '@/lib/utils/format';
 import { SupplierSelect } from '@/components/ui/supplier-select';
 import { LowStockPickerModal } from '@/components/purchasing/low-stock-picker-modal';
 import { ArrowLeft, Minus, Plus, Trash2, AlertTriangle, Filter, Search } from 'lucide-react';
@@ -18,6 +18,7 @@ import type { Product } from '@/lib/supabase/types';
 import { useEnterSelect } from '@/hooks/use-enter-select';
 import { matchSearch } from '@/lib/utils/search-match';
 import { MoneyInput } from '@/components/ui/money-input';
+import { poTotals } from '@/lib/purchasing/po-totals';
 
 interface POItem {
   product: Product | null;
@@ -41,6 +42,7 @@ export default function NewPurchaseOrderPage() {
   const [currency, setCurrency] = useState<'KRW' | 'USD' | 'CNY'>('KRW');
   const [exchangeRate, setExchangeRate] = useState<number>(1);
   const [items, setItems] = useState<POItem[]>([]);
+  const [shippingFee, setShippingFee] = useState(0); // 175 배송비(원, 별도)
   const [lowStockOpen, setLowStockOpen] = useState(false);
   const [catalogOnly, setCatalogOnly] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -74,7 +76,8 @@ export default function NewPurchaseOrderPage() {
 
   const foreignTotal = items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
   const rate = currency !== 'KRW' && exchangeRate > 0 ? exchangeRate : 1;
-  const totalAmount = Math.round(foreignTotal * rate); // KRW 환산
+  // 2026-12-01 총액 = 품목(부가세 적용) + 배송비 — 서버와 같은 계산(po-totals)
+  const poCalc = poTotals({ foreignItemsTotal: foreignTotal, rate, vatType, shippingFee });
   const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', USD: '$', CNY: '¥' };
 
   function addProduct(product: Product) {
@@ -127,6 +130,7 @@ export default function NewPurchaseOrderPage() {
       vat_type: vatType,
       currency,
       exchange_rate: rate,
+      ...(shippingFee > 0 ? { shipping_fee: shippingFee } : {}),
       items: items.map((i) => ({
         product_id: i.product?.id,
         product_name: i.product_name,
@@ -147,12 +151,12 @@ export default function NewPurchaseOrderPage() {
   const unsavedGuard = useUnsavedGuard(items.length > 0 || !!memo.trim());
 
   // 2026-11-21 임시 저장 — 창을 닫거나 새로고침해도 이어서 쓰기
-  const draft = useFormDraft('purchase-new', 1, { supplierName, supplierId, expectedDate, memo, vatType, currency, exchangeRate, items }, items.length > 0 || !!memo.trim());
+  const draft = useFormDraft('purchase-new', 1, { supplierName, supplierId, expectedDate, memo, vatType, currency, exchangeRate, items, shippingFee }, items.length > 0 || !!memo.trim());
   const resumeDraft = () => {
     const d = draft.take();
     if (!d) return;
     setSupplierName(d.supplierName); setSupplierId(d.supplierId); setExpectedDate(d.expectedDate); setMemo(d.memo);
-    setVatType(d.vatType); setCurrency(d.currency); setExchangeRate(d.exchangeRate); setItems(d.items);
+    setVatType(d.vatType); setCurrency(d.currency); setExchangeRate(d.exchangeRate); setItems(d.items); setShippingFee(d.shippingFee || 0);
   };
 
   return (
@@ -400,7 +404,8 @@ export default function NewPurchaseOrderPage() {
               {items.length > 0 && (
                 <div className="space-y-1">
                   {(() => {
-                    const { supply, vat, payment } = calcVAT(totalAmount, vatType);
+                    const { supply, vat } = poCalc;
+                    const payment = poCalc.total;
                     return (
                       <div className="space-y-0.5">
                         <div className="flex justify-between text-xs text-neutral-500">
@@ -419,6 +424,12 @@ export default function NewPurchaseOrderPage() {
                             <span>{CURRENCY_SYMBOL[currency]}{foreignTotal.toLocaleString()} × {rate} = </span>
                           </div>
                         )}
+                        {/* 175 배송비(별도) — 총액·잔금에 포함 */}
+                        <div className="flex items-center justify-between text-xs text-neutral-500 pt-1" data-po-new-shipping>
+                          <span>배송비 (별도)</span>
+                          <MoneyInput value={shippingFee} onChange={(v) => setShippingFee(v)} placeholder="0"
+                            className="w-28 h-7 px-2 rounded border border-neutral-200 bg-white text-xs" />
+                        </div>
                         <div className="flex justify-between text-sm font-bold pt-1">
                           <span>합계 (KRW)</span>
                           <span className="text-stone-900">{formatKRW(payment)}</span>
@@ -435,7 +446,7 @@ export default function NewPurchaseOrderPage() {
               disabled={!supplierName.trim() || items.length === 0 || createPO.isPending}
               onClick={handleSubmit}
             >
-              {createPO.isPending ? '생성 중...' : `발주 생성 (${formatKRW(calcVAT(totalAmount, vatType).payment)})`}
+              {createPO.isPending ? '생성 중...' : `발주 생성 (${formatKRW(poCalc.total)})`}
             </Button>
           </div>
         </div>

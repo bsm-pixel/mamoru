@@ -66,6 +66,13 @@ const FIXTURES = {
     ],
     // 목록 기능 점검용 (2026-11-21) — 주문 3건(메모 바로 고치기 · Shift 범위 선택) · 반품 1건(5초 되돌리기)
     orders: [1, 2, 3].map((n) => ({ id: `o-check-${n}`, imweb_order_no: `2026000000000${n}`, orderer_name: `점검주문${n}`, orderer_phone: `0100000010${n}`, recipient_name: `점검주문${n}`, status: 'pay_done', paid_amount: 100000 * n, paid_at: '2026-11-20T00:00:00Z', ordered_at: `2026-11-2${n}T00:00:00Z`, invoice_number: null, admin_note: null, customer_id: null, created_at: `2026-11-2${n}T00:00:00Z` })),
+    // 발주 배송비 점검용 (2026-12-01) — 클리퍼 2개 100,000 + 배송비 4,000 = 104,000
+    purchase_orders: [
+      { id: 'po-check-1', po_number: 'PO-CHECK-001', supplier_id: null, supplier_name: '점검매입', order_date: '2026-12-01', status: 'ordered', total_amount: 104000, balance_amount: 104000, deposit_amount: 0, shipping_fee: 4000, supply_amount: 90909, vat_amount: 9091, vat_type: 'included', is_vat_included: true, currency: 'KRW', exchange_rate: 1, memo: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' },
+    ],
+    purchase_order_items: [
+      { id: 'poi-check-1', po_id: 'po-check-1', product_id: null, product_name: '점검클리퍼', sku: null, quantity: 2, unit_price: 50000, total_price: 100000, received_quantity: null },
+    ],
     // 제품군 이름 바꾸기 점검용 (2026-12-01) — 제품 「점검가위 가」의 제품군 CHKG 로 묶인 후기 1건
     reviews: [
       { id: 'v-check-1', review_id: 'RV-CHECK-1', type: 'purchase', subtype: null, name: '점검후기', stars: 5, content: '점검용 후기', photo_urls: [], status: 'approved', product: '점검가위 가', product_group: 'CHKG', meta: {}, source: 'tms', is_best: false, created_at: '2026-11-20T00:00:00Z', updated_at: '2026-11-20T00:00:00Z' },
@@ -361,6 +368,27 @@ async function pcChecks(browser) {
       if (items.some((t) => t.includes('단가없는상사'))) bad.push('매입처로 안 쓰는 딜러까지 나옴');
     }
     if (bad.length) fail('매입처로도 쓰는 거래처 — 매입처 칸', bad.join(' / ')); else ok('매입처로도 쓰는 거래처 — 제품 등록 매입처 칸에 「납품처」 표시와 함께 나옴');
+  }
+
+  // 발주 배송비 — 상세에 「배송비 (별도) 4,000원」 줄과 배송비 포함 총액 104,000원 (2026-12-01)
+  await open(page, '/purchasing');
+  {
+    const bad = [];
+    await sleep(600);
+    const row = await page.evaluateHandle(() => { const all = Array.from(document.querySelectorAll('main *')).filter((e) => (e.textContent || '').includes('점검매입')); return all.find((e) => !Array.from(e.children).some((c) => (c.textContent || '').includes('점검매입'))); });
+    if (!row.asElement()) bad.push('발주 줄을 못 찾음');
+    else {
+      await row.asElement().click();
+      try {
+        await page.waitForSelector('[data-po-shipping]', { timeout: 6000 });
+        const t = await page.$eval('[data-po-shipping]', (e) => e.textContent || '');
+        if (!/배송비/.test(t) || !/4,000/.test(t)) bad.push(`배송비 줄 내용이 다름: ${t}`);
+        const body = await page.evaluate(() => document.body.textContent || '');
+        if (!/104,000/.test(body)) bad.push('배송비 포함 총액 104,000원이 안 보임');
+        if (!/90,909/.test(body)) bad.push('공급가액이 품목 기준(90,909)이 아님');
+      } catch { bad.push('상세에 배송비 줄이 안 보임'); }
+    }
+    if (bad.length) fail('발주 배송비 — 상세 표시', bad.join(' / ')); else ok('발주 배송비 — 상세에 배송비 줄 · 배송비 포함 총액 · 공급가액은 품목 기준');
   }
 
   // 금액 칸 — 치는 동안 칸 안에 쉼표가 찍히고 글자 · 음수는 안 들어간다 (제품 등록의 소매가)

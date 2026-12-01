@@ -22,6 +22,7 @@ import { confirmAsk } from '@/components/ui/confirm-ask';
 import { matchSearch } from '@/lib/utils/search-match';
 import { DangerZone, DangerLink } from '@/components/ui/action-section';
 import { MoneyInput, MoneyText } from '@/components/ui/money-input';
+import { poTotals, type PoVatType } from '@/lib/purchasing/po-totals';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: '작성중', ordered: '발주완료', deposit_paid: '선납완료',
@@ -47,6 +48,7 @@ export function PurchaseDetailPanel({ purchaseId, onDeleted }: Props) {
   const [editing, setEditing] = useState(false);
   const [editItems, setEditItems] = useState<Array<{ product_id?: string; product_name: string; sku?: string; quantity: number; unit_price: number }>>([]);
   const [editMemo, setEditMemo] = useState('');
+  const [shipEdit, setShipEdit] = useState<number | null>(null); // 175 배송비 고치는 중(값) / null = 보기
   const [addSearch, setAddSearch] = useState('');
   const [editExpectedDate, setEditExpectedDate] = useState('');
   const [saving, setSaving] = useState(false);
@@ -89,7 +91,14 @@ export function PurchaseDetailPanel({ purchaseId, onDeleted }: Props) {
   const poCurrency = ((po as Record<string, unknown>).currency as string) || 'KRW';
   const poRate = ((po as Record<string, unknown>).exchange_rate as number) || 1;
   const isForeign = poCurrency !== 'KRW';
-  const { supply, vat } = calcVAT(po.total_amount, poVatType as 'included' | 'separate' | 'none');
+  // 175 배송비 — 총액에 포함. 공급가액·부가세는 품목 기준(저장값 우선, 옛 발주는 총액−배송비로 계산)
+  const shipFee = Number((po as Record<string, unknown>).shipping_fee || 0);
+  const savedSupply = (po as Record<string, unknown>).supply_amount as number | undefined;
+  const savedVat = (po as Record<string, unknown>).vat_amount as number | undefined;
+  const { supply, vat } = savedSupply != null && savedVat != null && savedSupply + savedVat > 0
+    ? { supply: savedSupply, vat: savedVat }
+    : calcVAT(po.total_amount - shipFee, poVatType as 'included' | 'separate' | 'none');
+  const shipEditable = po.status !== 'balance_paid' && po.status !== 'cancelled' && !po.balance_paid_at;
   const CURRENCY_SYMBOL: Record<string, string> = { KRW: '₩', USD: '$', CNY: '¥' };
 
   async function handleAction(status: string, extra?: Record<string, unknown>) {
@@ -290,6 +299,26 @@ export function PurchaseDetailPanel({ purchaseId, onDeleted }: Props) {
           ); })}
         </div>
         <div className="mt-3 pt-3 border-t border-neutral-200 space-y-1">
+          {/* 175 배송비(별도) — 총액에 포함, 잔금 지불 전까지 고칠 수 있음 */}
+          {(shipFee > 0 || shipEditable) && (
+            <div className="flex items-center justify-between text-xs text-neutral-600" data-po-shipping>
+              <span>배송비 (별도)</span>
+              {shipEdit !== null ? (
+                <span className="flex items-center gap-1">
+                  <MoneyInput value={shipEdit} onChange={(v) => setShipEdit(v)} className="w-24 h-7 px-2 rounded border border-neutral-200 text-xs" />
+                  <button type="button" disabled={updatePO.isPending}
+                    onClick={async () => { await updatePO.mutateAsync({ id: purchaseId, shipping_fee: shipEdit }); setShipEdit(null); }}
+                    className="px-2 h-7 rounded bg-neutral-900 text-white text-[11px] disabled:opacity-50">저장</button>
+                  <button type="button" onClick={() => setShipEdit(null)} className="px-2 h-7 rounded border border-neutral-200 text-[11px]">닫기</button>
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <span className="tabular-nums">{formatKRW(shipFee)}</span>
+                  {shipEditable && <button type="button" onClick={() => setShipEdit(shipFee)} className="text-[11px] text-neutral-400 underline underline-offset-2 hover:text-neutral-700">{shipFee > 0 ? '고치기' : '넣기'}</button>}
+                </span>
+              )}
+            </div>
+          )}
           <div className="flex justify-between text-sm font-bold">
             <span>합계 {items.some((i) => i.received_quantity != null && i.received_quantity !== i.quantity) && <span className="text-[10px] font-normal text-orange-600">(입고 기준)</span>}</span>
             <span className="text-stone-900">{formatKRW(po.total_amount)}</span>
@@ -469,7 +498,8 @@ export function PurchaseDetailPanel({ purchaseId, onDeleted }: Props) {
               const cumForeign = receiveItems.reduce((s, r) => s + (r.already + r.received) * r.unit_price, 0);
               const batchKrw = Math.round(batchForeign * poRate);
               const cumKrw = Math.round(cumForeign * poRate);
-              const cumTotal = poVatType === 'separate' ? cumKrw + Math.round(cumKrw * 0.1) : cumKrw;
+              // 완료 시 총액 — 계산 한 곳(po-totals) · 배송비 포함 (cumKrw 는 이미 원화라 환율 1)
+              const cumTotal = poTotals({ foreignItemsTotal: cumKrw, rate: 1, vatType: poVatType as PoVatType, shippingFee: shipFee }).total;
               const fullyReceived = receiveItems.every((r) => r.already + r.received >= r.ordered);
               const newBalance = po.balance_paid_at ? 0 : Math.max(0, cumTotal - po.deposit_amount);
               const overpaid = !po.balance_paid_at && po.deposit_amount > cumTotal ? po.deposit_amount - cumTotal : 0;

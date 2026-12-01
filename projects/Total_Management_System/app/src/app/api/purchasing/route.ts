@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { errMsg } from '@/lib/utils/err';
 import { todayKST, addDays, addMonths } from '@/lib/utils/kst';
+import { poTotals, type PoVatType } from '@/lib/purchasing/po-totals';
 
 /** GET /api/purchasing — 발주 목록 */
 export async function GET(req: NextRequest) {
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { supplier_id, supplier_name, order_date, expected_date, memo, vat_type, currency, exchange_rate, items } = body as {
+    const { supplier_id, supplier_name, order_date, expected_date, memo, vat_type, currency, exchange_rate, items, shipping_fee } = body as {
       supplier_id?: string;
       supplier_name: string;
       order_date?: string;
@@ -66,6 +67,8 @@ export async function POST(req: NextRequest) {
       vat_type?: 'included' | 'separate' | 'none';
       currency?: string;
       exchange_rate?: number;
+      /** 175: 배송비(원, 별도) */
+      shipping_fee?: number;
       items: Array<{
         product_id?: string;
         product_name: string;
@@ -80,6 +83,9 @@ export async function POST(req: NextRequest) {
     }
     if (!items || items.length === 0) {
       return NextResponse.json({ error: '품목을 추가해주세요' }, { status: 400 });
+    }
+    if (shipping_fee !== undefined && shipping_fee !== null && (!Number.isFinite(Number(shipping_fee)) || Number(shipping_fee) < 0)) {
+      return NextResponse.json({ error: '배송비는 0원 이상 숫자로 적어 주세요' }, { status: 400 });
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -100,22 +106,12 @@ export async function POST(req: NextRequest) {
     const currencyVal = currency || 'KRW';
     const rateVal = (currencyVal !== 'KRW' && exchange_rate && exchange_rate > 0) ? exchange_rate : 1;
 
-    // 외화 합계 (items의 unit_price는 외화 단가)
+    // 외화 합계 (items의 unit_price는 외화 단가) → 원 환산 · 부가세 · 배송비 — 계산은 lib/purchasing/po-totals 한 곳
     const foreignTotal = items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
-    // KRW 환산 합계
-    const krwTotal = Math.round(foreignTotal * rateVal);
-
-    const { supply: supplyAmount, vat: vatAmount, payment } = (() => {
-      if (vatTypeVal === 'separate') {
-        const vat = Math.round(krwTotal * 0.1);
-        return { supply: krwTotal, vat, payment: krwTotal + vat };
-      }
-      if (vatTypeVal === 'none') return { supply: krwTotal, vat: 0, payment: krwTotal };
-      const supply = Math.round(krwTotal / 1.1);
-      return { supply, vat: krwTotal - supply, payment: krwTotal };
-    })();
-
-    const storedTotal = vatTypeVal === 'separate' ? payment : krwTotal;
+    const t = poTotals({ foreignItemsTotal: foreignTotal, rate: rateVal, vatType: vatTypeVal as PoVatType, shippingFee: shipping_fee });
+    const supplyAmount = t.supply;
+    const vatAmount = t.vat;
+    const storedTotal = t.total;
 
     const { data: order, error: poError } = await db
       .from('purchase_orders')
@@ -135,10 +131,15 @@ export async function POST(req: NextRequest) {
         exchange_rate: rateVal,
         memo: memo || null,
         created_by: user.id,
+        // 175 배송비 — 0이면 아예 안 보낸다(칸이 아직 없는 DB에서도 발주가 만들어지게)
+        ...(t.shippingFee > 0 ? { shipping_fee: t.shippingFee } : {}),
       })
       .select()
       .single();
 
+    if (poError && /shipping_fee/.test(String(poError.message || ''))) {
+      return NextResponse.json({ error: '배송비 칸이 아직 없습니다 — Supabase에서 175번 SQL을 먼저 실행해 주세요(배송비 0원이면 그대로 만들어집니다)' }, { status: 400 });
+    }
     if (poError) throw poError;
 
     // 품목 생성
