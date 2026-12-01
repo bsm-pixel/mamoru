@@ -171,6 +171,7 @@ export interface Database {
           position: string | null;               // 102: 직급(원장/디자이너 등)
           memo: string | null;
           tags: string[] | null;                 // 060: 고객 태그
+          is_supplier?: boolean;                 // 174: 유형과 별개로 매입처로도 씀 (매입처 선택 칸에 함께)
           outstanding_balance: number;
           default_repair_price: number | null;  // 079: 거래처별 복원수리 기본 단가(자루당, 원)
           total_orders: number;

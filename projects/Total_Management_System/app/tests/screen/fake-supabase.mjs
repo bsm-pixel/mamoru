@@ -31,9 +31,14 @@ function filterRows(rows, params) {
   let out = rows;
   for (const [col, raw] of params) {
     if (col === 'or') {
-      // 이름 검색: or=(name.ilike.%가%,company_name.ilike.%가%) — 전부 ilike 일 때만 거른다(다른 조건이 섞인 or 는 무시)
-      const parts = raw.replace(/^\(|\)$/g, '').split(',').map((c) => /^(\w+)\.ilike\.%(.*)%$/.exec(c));
-      if (parts.length && parts.every(Boolean)) out = out.filter((r) => parts.some(([, c, v]) => String(r[c] ?? '').toLowerCase().includes(v.toLowerCase())));
+      // 이름 검색: or=(name.ilike.%가%,company_name.ilike.%가%) · 같다 조건: or=(customer_type.eq.supplier,is_supplier.eq.true) (2026-12-01)
+      //   모든 조각이 ilike / eq 일 때만 거른다(다른 조건이 섞인 or 는 무시). 자료에 없는 칸의 eq 는 거짓
+      const parts = raw.replace(/^\(|\)$/g, '').split(',').map((c) => /^(\w+)\.(ilike|eq)\.(.*)$/.exec(c));
+      if (parts.length && parts.every(Boolean)) {
+        out = out.filter((r) => parts.some(([, c, op, v]) => op === 'eq'
+          ? (c in r && String(r[c]) === v)
+          : String(r[c] ?? '').toLowerCase().includes(v.replace(/^%|%$/g, '').toLowerCase())));
+      }
       continue;
     }
     if (['select', 'order', 'limit', 'offset', 'and', 'on_conflict', 'columns'].includes(col)) continue;

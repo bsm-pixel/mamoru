@@ -24,28 +24,39 @@ export async function GET(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = supabase as any;
 
-    let query = db
-      .from('customers')
-      .select('*', { count: 'exact' })
-      .is('merged_into_id', null) // 병합으로 흡수된 고객 숨김
-      .order('created_at', { ascending: false })
-      .range(from, to);
+    // withFlag: 매입처 목록에 「매입처로도 씀」(is_supplier) 거래처를 함께 넣을지 (2026-12-01, 마이그 174)
+    const buildQuery = (withFlag: boolean) => {
+      let query = db
+        .from('customers')
+        .select('*', { count: 'exact' })
+        .is('merged_into_id', null) // 병합으로 흡수된 고객 숨김
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
-    // 2026-11-20 검색 조건은 한 곳(search-filter)에서 — 활동명 · 상세 주소도 찾고, 두 글자부터 찾는다
-    const orFilter = customerSearchOr(search);
-    if (orFilter) query = query.or(orFilter);
+      // 2026-11-20 검색 조건은 한 곳(search-filter)에서 — 활동명 · 상세 주소도 찾고, 두 글자부터 찾는다
+      const orFilter = customerSearchOr(search);
+      if (orFilter) query = query.or(orFilter);
 
-    // 2026-11-15 숨긴 고객(꼬리표 「숨김」)은 목록에서 뺀다. ?hidden=1 이면 숨긴 고객만
-    if (url.searchParams.get('hidden') === '1') query = query.contains('tags', [HIDDEN_TAG]);
-    else query = query.or(NOT_HIDDEN_FILTER);
+      // 2026-11-15 숨긴 고객(꼬리표 「숨김」)은 목록에서 뺀다. ?hidden=1 이면 숨긴 고객만
+      if (url.searchParams.get('hidden') === '1') query = query.contains('tags', [HIDDEN_TAG]);
+      else query = query.or(NOT_HIDDEN_FILTER);
 
-    if (customerType) {
-      query = query.eq('customer_type', customerType);
-    } else {
-      query = query.neq('customer_type', 'supplier'); // 고객 목록에서 매입처 제외
+      if (customerType === 'supplier' && withFlag) {
+        // 납품처(딜러 등)이면서 매입도 하는 거래처 — 유형은 그대로, 매입처 선택 칸에 함께 나온다
+        query = query.or('customer_type.eq.supplier,is_supplier.eq.true');
+      } else if (customerType) {
+        query = query.eq('customer_type', customerType);
+      } else {
+        query = query.neq('customer_type', 'supplier'); // 고객 목록에서 매입처 제외 (매입처로도 쓰는 딜러는 그대로 나옴)
+      }
+      return query;
+    };
+
+    let { data, count, error } = await buildQuery(true);
+    // 마이그 174 를 아직 실행하기 전(칸 없음)이면 예전처럼 유형만으로 — 매입처 선택 칸이 비지 않게
+    if (error && customerType === 'supplier' && /is_supplier/.test(String(error.message || ''))) {
+      ({ data, count, error } = await buildQuery(false));
     }
-
-    const { data, count, error } = await query;
     if (error) throw error;
 
     // 2026-11-30 「총구매」 — customers.total_spent 는 아무도 채우지 않는 칸이라 모두 「—」였다.

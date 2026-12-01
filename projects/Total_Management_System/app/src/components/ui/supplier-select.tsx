@@ -53,6 +53,7 @@ export function SupplierSelect({ value, displayName, onChange, placeholder = '�
   return (
     <div ref={ref} className="relative">
       <div
+        data-supplier-select
         onClick={() => setOpen(!open)}
         className="w-full h-9 px-3 rounded-lg border border-neutral-200 bg-warm-ivory text-sm flex items-center cursor-pointer hover:border-neutral-300 focus-within:ring-2 focus-within:ring-terracotta/40"
       >
@@ -100,7 +101,11 @@ export function SupplierSelect({ value, displayName, onChange, placeholder = '�
                     s.id === value ? 'bg-terracotta/5 text-terracotta font-medium' : ''
                   }`}
                 >
-                  <p className="truncate">{s.company_name || s.name}</p>
+                  <p className="truncate">
+                    {s.company_name || s.name}
+                    {/* 2026-12-01 납품처이면서 매입처로도 쓰는 거래처 — 구분 표시 */}
+                    {s.customer_type !== 'supplier' && <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-neutral-100 text-neutral-500 align-middle">납품처</span>}
+                  </p>
                   {s.company_name && s.name !== s.company_name && (
                     <p className="text-xs text-neutral-400 truncate">{s.name}</p>
                   )}

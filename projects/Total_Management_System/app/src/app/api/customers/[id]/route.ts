@@ -110,11 +110,12 @@ export async function PATCH(
     const updates: Record<string, unknown> = {};
 
     // 허용 필드만 추출
-    const allowed = ['name', 'phone', 'email', 'postcode', 'address_road', 'address_detail', 'customer_type', 'company_name', 'activity_name', 'position', 'memo', 'outstanding_balance', 'tags', 'default_repair_price', 'business_number', 'representative', 'business_type', 'business_category', 'contact_channel'];
+    const allowed = ['name', 'phone', 'email', 'postcode', 'address_road', 'address_detail', 'customer_type', 'company_name', 'activity_name', 'position', 'memo', 'outstanding_balance', 'tags', 'default_repair_price', 'business_number', 'representative', 'business_type', 'business_category', 'contact_channel', 'is_supplier']; // is_supplier: 174 매입처로도 씀
     for (const key of allowed) {
       if (key in body) updates[key] = body[key];
     }
 
+    if ('is_supplier' in updates) updates.is_supplier = updates.is_supplier === true; // 참/거짓만 저장
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: '수정할 항목이 없습니다' }, { status: 400 });
     }
@@ -133,6 +134,9 @@ export async function PATCH(
       .select()
       .single();
 
+    if (error && 'is_supplier' in updates && /is_supplier/.test(String(error.message || ''))) {
+      return NextResponse.json({ error: '「매입처로도 쓰기」 칸이 아직 없습니다 — Supabase에서 174번 SQL을 먼저 실행해 주세요' }, { status: 400 });
+    }
     if (error) throw error;
 
     // 고객명/연락처 변경 시 → 해당 고객의 판매 건도 일괄 업데이트 (송장 등에서 최신 정보 사용)

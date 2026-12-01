@@ -279,7 +279,25 @@ interface TabConfig {
 function PartnerDetailPanel({ partner: p, tabConfig, badgeStyle, badgeLabel, allTabs }: { partner: Customer; tabConfig: TabConfig; badgeStyle: Record<string, string>; badgeLabel: Record<string, string>; allTabs: TabConfig[] }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [detailTab, setDetailTab] = useState<'info' | 'catalog'>('info');
+  // catalog = 납품품목(파는 쪽) · supply = 매입품목(사 오는 쪽) — 2026-12-01 한 거래처가 둘 다일 수 있다(174 is_supplier)
+  const [detailTab, setDetailTab] = useState<'info' | 'catalog' | 'supply'>('info');
+  const [savingFlag, setSavingFlag] = useState(false);
+  const sellTo = !['retail', 'online', 'supplier'].includes(p.customer_type);   // 납품처(딜러·아카데미 등)
+  const buyFrom = p.customer_type === 'supplier' || !!p.is_supplier;            // 매입처(유형 또는 「매입처로도 씀」)
+  const toggleSupplierFlag = async () => {
+    setSavingFlag(true);
+    try {
+      const res = await fetch(`/api/customers/${p.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_supplier: !p.is_supplier }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || '저장 실패');
+      toast.success(p.is_supplier ? '매입처에서 뺐습니다' : '이제 매입처 선택 칸에도 나옵니다');
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : '저장 실패'); }
+    finally { setSavingFlag(false); }
+  };
   const [form, setForm] = useState({ name: '', company_name: '', phone: '', email: '', memo: '', customer_type: '', business_number: '', representative: '', business_type: '', business_category: '' });
   const [showCollect, setShowCollect] = useState(false);
 
@@ -336,25 +354,46 @@ function PartnerDetailPanel({ partner: p, tabConfig, badgeStyle, badgeLabel, all
             onClick={() => setDetailTab('info')}
             className={`flex-1 py-2.5 text-xs font-semibold text-center transition ${detailTab === 'info' ? 'text-neutral-900 border-b-2 border-neutral-900' : 'text-neutral-400'}`}
           >기본정보</button>
-          <button
-            onClick={() => setDetailTab('catalog')}
-            className={`flex-1 py-2.5 text-xs font-semibold text-center transition flex items-center justify-center gap-1 ${detailTab === 'catalog' ? 'text-neutral-900 border-b-2 border-neutral-900' : 'text-neutral-400'}`}
-          ><Package size={12} />{p.customer_type === 'supplier' ? '매입품목' : '납품품목'}</button>
+          {sellTo && (
+            <button
+              onClick={() => setDetailTab('catalog')}
+              className={`flex-1 py-2.5 text-xs font-semibold text-center transition flex items-center justify-center gap-1 ${detailTab === 'catalog' ? 'text-neutral-900 border-b-2 border-neutral-900' : 'text-neutral-400'}`}
+            ><Package size={12} />납품품목</button>
+          )}
+          {buyFrom && (
+            <button
+              onClick={() => setDetailTab('supply')}
+              className={`flex-1 py-2.5 text-xs font-semibold text-center transition flex items-center justify-center gap-1 ${detailTab === 'supply' ? 'text-neutral-900 border-b-2 border-neutral-900' : 'text-neutral-400'}`}
+            ><Package size={12} />매입품목</button>
+          )}
         </div>
       )}
 
-      {/* 매입품목 탭 (supplier) — 별도 catalog 흐름 */}
-      {detailTab === 'catalog' && p.customer_type === 'supplier' && (
+      {/* 매입품목 탭 (매입처 유형 또는 「매입처로도 씀」) — 별도 catalog 흐름 */}
+      {detailTab === 'supply' && buyFrom && (
         <SupplierCatalogSection supplierId={p.id} supplierName={p.company_name || p.name} />
       )}
 
       {/* 납품품목 탭 (B2B — dealer/academy/school/공기관 등 사장님 추가 카테고리 모두) — 073/074 */}
-      {detailTab === 'catalog' && !['retail', 'online', 'supplier'].includes(p.customer_type) && (
+      {detailTab === 'catalog' && sellTo && (
         <CustomerCatalogSection customerId={p.id} />
       )}
 
       {/* 기본정보 탭 */}
       {detailTab === 'info' && <div className="px-5 py-4 space-y-4">
+        {/* 2026-12-01 납품처이면서 매입도 하는 거래처 — 유형은 그대로 두고 매입처 선택 칸에도 나오게 */}
+        {sellTo && !editing && (
+          <button type="button" onClick={toggleSupplierFlag} disabled={savingFlag} data-supplier-flag={p.is_supplier ? 'on' : 'off'}
+            className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition disabled:opacity-50 text-left">
+            <span>
+              <span className="block text-sm font-semibold text-neutral-800">매입처로도 쓰기</span>
+              <span className="block text-[11px] text-neutral-500">이 거래처에서 사 오는 품목이 있으면 켭니다 — 제품 등록 · 발주의 매입처 칸에 나옵니다</span>
+            </span>
+            <span className={`relative inline-block w-9 h-5 rounded-full shrink-0 transition ${p.is_supplier ? 'bg-neutral-900' : 'bg-neutral-300'}`}>
+              <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${p.is_supplier ? 'left-[18px]' : 'left-0.5'}`} />
+            </span>
+          </button>
+        )}
         {editing ? (
           <div className="space-y-3">
             <div>

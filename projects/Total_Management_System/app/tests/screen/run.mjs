@@ -37,7 +37,7 @@ const FIXTURES = {
     customers: [
       { id: 'c-check-1', name: '점검고객가', phone: '010-0000-0001', phone_normalized: '01000000001', customer_type: 'B2C', company_name: '점검매장', postcode: '00001', address_road: '점검시 점검로 1', address_detail: '101호', tags: [], memo: null, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', total_spent: 0, purchase_count: 0 },
       { id: 'c-check-2', name: '점검고객나', phone: '010-0000-0002', phone_normalized: '01000000002', customer_type: 'B2C', tags: [], memo: null, created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z', total_spent: 0, purchase_count: 0 },
-      { id: 'c-check-3', name: '점검거래처', phone: '010-0000-0003', phone_normalized: '01000000003', customer_type: 'dealer', company_name: null, tags: [], memo: null, default_repair_price: 10000, created_at: '2026-11-03T00:00:00Z', updated_at: '2026-11-03T00:00:00Z', total_spent: 0, purchase_count: 0 },
+      { id: 'c-check-3', name: '점검거래처', phone: '010-0000-0003', phone_normalized: '01000000003', customer_type: 'dealer', is_supplier: true, company_name: null, tags: [], memo: null, default_repair_price: 10000, created_at: '2026-11-03T00:00:00Z', updated_at: '2026-11-03T00:00:00Z', total_spent: 0, purchase_count: 0 },
       { id: 'c-check-4', name: '단가없는상사', phone: '010-0000-0004', phone_normalized: '01000000004', customer_type: 'dealer', company_name: null, tags: [], memo: null, default_repair_price: null, created_at: '2026-11-04T00:00:00Z', updated_at: '2026-11-04T00:00:00Z', total_spent: 0, purchase_count: 0 },
     ],
     // 고객 미리 보기 점검용 (2026-11-21) — 계약서 1건 · 복원수리 1건 · 메모 1건이 점검고객가에 붙어 있다
@@ -342,6 +342,25 @@ async function pcChecks(browser) {
     }
     page.off('request', onReq);
     if (bad.length) fail('제품군 바꾸기 — 후기 옮기기 묻기', bad.join(' / ')); else ok('제품군 바꾸기 — 묶인 후기가 있으면 「후기도 옮길까요?」, 닫으면 저장 안 함');
+  }
+
+  // 매입처로도 쓰는 딜러 — 제품 등록의 매입처 칸에 「납품처」 표시와 함께 나오고, 그냥 딜러는 안 나온다 (2026-12-01)
+  await open(page, '/products/new');
+  {
+    const bad = [];
+    await sleep(500);
+    const opened = await page.evaluate(() => {
+      const box = document.querySelector('[data-supplier-select]');
+      if (!box) return false; box.click(); return true;
+    });
+    if (!opened) bad.push('매입처 칸을 못 찾음');
+    else {
+      await sleep(800);
+      const items = await page.evaluate(() => Array.from(document.querySelectorAll('[data-supplier-select] ~ div .overflow-y-auto button')).map((b) => (b.textContent || '').trim()));
+      if (!items.some((t) => t.includes('점검거래처') && t.includes('납품처'))) bad.push(`「점검거래처 · 납품처」가 목록에 없음: ${items.join(' | ')}`);
+      if (items.some((t) => t.includes('단가없는상사'))) bad.push('매입처로 안 쓰는 딜러까지 나옴');
+    }
+    if (bad.length) fail('매입처로도 쓰는 거래처 — 매입처 칸', bad.join(' / ')); else ok('매입처로도 쓰는 거래처 — 제품 등록 매입처 칸에 「납품처」 표시와 함께 나옴');
   }
 
   // 금액 칸 — 치는 동안 칸 안에 쉼표가 찍히고 글자 · 음수는 안 들어간다 (제품 등록의 소매가)
