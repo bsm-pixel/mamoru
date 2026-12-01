@@ -58,20 +58,26 @@ type ImwebStock = (prodNo: number, delta: number) => Promise<unknown>;
 export async function allocateAwaitingOnReceive(db: Db, productId: string, batch: number): Promise<{ allocated: number; allocations: Array<{ sale_id: string; item_id: string; qty: number }> }> {
   const none = { allocated: 0, allocations: [] as Array<{ sale_id: string; item_id: string; qty: number }> };
   if (!productId || batch <= 0) return none;
+  // ⚠️ offline_sale_items 에는 created_at 칸이 없다(2026-12-01 운영 실측에서 발견) → 순서는 판매(offline_sales)의 created_at 으로
   const { data: items, error } = await db
     .from('offline_sale_items')
-    .select('id, sale_id, awaiting_qty, created_at')
+    .select('id, sale_id, awaiting_qty')
     .eq('product_id', productId)
-    .gt('awaiting_qty', 0)
-    .order('created_at', { ascending: true });
+    .gt('awaiting_qty', 0);
+  if (error) console.error('[awaiting] 입고 대기 조회 실패 — 이번 입고는 전량 재고로:', productId, error.message);
   if (error || !items || items.length === 0) return none;
-  // 취소 · 반품된 판매의 입고 대기는 건너뛴다(취소 때 0으로 지우지만 혹시 남은 것 방어)
+  // 취소 · 반품된 판매의 입고 대기는 건너뛴다(취소 때 0으로 지우지만 혹시 남은 것 방어) + 오래된 판매부터
   const saleIds = [...new Set((items as Array<{ sale_id: string }>).map((i) => i.sale_id))];
-  const { data: sales } = await db.from('offline_sales').select('id, cancelled_at, returned_at').in('id', saleIds);
-  const live = new Set(((sales || []) as Array<{ id: string; cancelled_at: string | null; returned_at: string | null }>).filter((s) => !s.cancelled_at && !s.returned_at).map((s) => s.id));
+  const { data: sales } = await db.from('offline_sales').select('id, created_at, cancelled_at, returned_at').in('id', saleIds);
+  const saleRows = (sales || []) as Array<{ id: string; created_at: string | null; cancelled_at: string | null; returned_at: string | null }>;
+  const live = new Set(saleRows.filter((s) => !s.cancelled_at && !s.returned_at).map((s) => s.id));
+  const madeAt: Record<string, string> = {};
+  for (const s of saleRows) madeAt[s.id] = s.created_at || '';
+  const ordered = [...(items as Array<{ id: string; sale_id: string; awaiting_qty: number }>)]
+    .sort((a, b) => (madeAt[a.sale_id] || '').localeCompare(madeAt[b.sale_id] || ''));
   let left = batch;
   const allocations: Array<{ sale_id: string; item_id: string; qty: number }> = [];
-  for (const it of items as Array<{ id: string; sale_id: string; awaiting_qty: number }>) {
+  for (const it of ordered) {
     if (left <= 0) break;
     if (!live.has(it.sale_id)) continue;
     const take = Math.min(left, it.awaiting_qty);

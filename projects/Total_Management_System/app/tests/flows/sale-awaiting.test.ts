@@ -103,12 +103,13 @@ describe('입고 대기 판매 — 재고 · 아임웹', () => {
   it('오래된 판매부터 채운다: A(1개) · B(2개) 대기 → 2개 입고 → A 0 · B 1, 재고 0', async () => {
     ctx.db.seed('products', [P()]);
     ctx.db.seed('offline_sales', [
-      { id: 'sA', sale_number: 'OS-A', cancelled_at: null, returned_at: null },
-      { id: 'sB', sale_number: 'OS-B', cancelled_at: null, returned_at: null },
+      { id: 'sA', sale_number: 'OS-A', cancelled_at: null, returned_at: null, created_at: '2026-12-01T01:00:00Z' },
+      { id: 'sB', sale_number: 'OS-B', cancelled_at: null, returned_at: null, created_at: '2026-12-01T02:00:00Z' },
     ]);
+    // 판매 품목에는 created_at 칸이 없다(운영 DB 기준) — 순서는 판매의 created_at
     ctx.db.seed('offline_sale_items', [
-      { id: 'iB', sale_id: 'sB', product_id: 'ex9', quantity: 2, awaiting_qty: 2, created_at: '2026-12-01T02:00:00Z' },
-      { id: 'iA', sale_id: 'sA', product_id: 'ex9', quantity: 1, awaiting_qty: 1, created_at: '2026-12-01T01:00:00Z' },
+      { id: 'iB', sale_id: 'sB', product_id: 'ex9', quantity: 2, awaiting_qty: 2 },
+      { id: 'iA', sale_id: 'sA', product_id: 'ex9', quantity: 1, awaiting_qty: 1 },
     ]);
     await receive(2);
     expect(ctx.db.one('offline_sale_items', 'iA')!.awaiting_qty).toBe(0);
