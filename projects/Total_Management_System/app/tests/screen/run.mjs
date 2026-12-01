@@ -66,6 +66,10 @@ const FIXTURES = {
     ],
     // 목록 기능 점검용 (2026-11-21) — 주문 3건(메모 바로 고치기 · Shift 범위 선택) · 반품 1건(5초 되돌리기)
     orders: [1, 2, 3].map((n) => ({ id: `o-check-${n}`, imweb_order_no: `2026000000000${n}`, orderer_name: `점검주문${n}`, orderer_phone: `0100000010${n}`, recipient_name: `점검주문${n}`, status: 'pay_done', paid_amount: 100000 * n, paid_at: '2026-11-20T00:00:00Z', ordered_at: `2026-11-2${n}T00:00:00Z`, invoice_number: null, admin_note: null, customer_id: null, created_at: `2026-11-2${n}T00:00:00Z` })),
+    // 제품군 이름 바꾸기 점검용 (2026-12-01) — 제품 「점검가위 가」의 제품군 CHKG 로 묶인 후기 1건
+    reviews: [
+      { id: 'v-check-1', review_id: 'RV-CHECK-1', type: 'purchase', subtype: null, name: '점검후기', stars: 5, content: '점검용 후기', photo_urls: [], status: 'approved', product: '점검가위 가', product_group: 'CHKG', meta: {}, source: 'tms', is_best: false, created_at: '2026-11-20T00:00:00Z', updated_at: '2026-11-20T00:00:00Z' },
+    ],
     returns: [
       { id: 'rt-check-1', return_number: 'RT-CHECK-001', name: '점검반품', phone: '01000000201', status: 'requested', return_type: 'refund', product_name: '점검가위 가', serial_number: null, customer_id: null, source: 'sale', pickup_method: null, created_at: '2026-11-20T00:00:00Z', updated_at: '2026-11-20T00:00:00Z' },
     ],
@@ -73,7 +77,7 @@ const FIXTURES = {
       { id: 'n-check-1', customer_id: 'c-check-1', body: '점검 메모 한 줄', category: null, created_at: '2026-11-07T00:00:00Z', deleted_at: null },
     ],
     products: [
-      { id: 'p-check-1', name: '점검가위 가', sku: 'CHK-001', category: 'SCI', product_group: null, price: 1250000, price_purchase: 400000, stock_quantity: 3, is_active: true, zone_raw: 3, zone_ready: 0, zone_display: 0, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' },
+      { id: 'p-check-1', name: '점검가위 가', sku: 'CHK-001', category: 'SCI', product_group: 'CHKG', price: 1250000, price_purchase: 400000, stock_quantity: 3, is_active: true, zone_raw: 3, zone_ready: 0, zone_display: 0, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z' },
       { id: 'p-check-2', name: '점검가위 나', sku: 'CHK-002', category: 'SCI', product_group: null, price: 980000, price_purchase: 300000, stock_quantity: 5, is_active: true, zone_raw: 5, zone_ready: 0, zone_display: 0, created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z' },
     ],
   },
@@ -301,6 +305,43 @@ async function pcChecks(browser) {
       return { idx: rows.findIndex((r) => r.getAttribute('data-selected') === 'true'), id: new URLSearchParams(location.search).get('id') };
     });
     if (sel.idx !== 1 || !sel.id) fail('제품 목록 — ↓ 두 번이면 둘째 줄', `고른 줄 ${sel.idx}, 주소 id=${sel.id}`); else ok('제품 목록(카드 모양) — ↓ 로 줄 이동');
+  }
+
+  // 제품군 바꾸기 — 묶인 후기가 있으면 저장 전에 「후기도 옮길까요?」, 둘 다 닫으면 저장 안 함 (2026-12-01)
+  await open(page, '/products?id=p-check-1');
+  {
+    const bad = [];
+    let patched = 0;
+    const onReq = (r) => { if (/\/api\/products\/(p-check-1|group)/.test(r.url()) && r.method() !== 'GET') patched++; };
+    page.on('request', onReq);
+    await sleep(800);
+    const edited = await page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).find((e) => (e.textContent || '').trim() === '수정'); if (!b) return false; b.click(); return true; });
+    if (!edited) bad.push('[수정] 버튼을 못 찾음');
+    else {
+      await sleep(500);
+      const typed = await page.evaluate(() => {
+        const el = document.querySelector('input[data-product-group]');
+        if (!el) return false;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '피오나점검');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      });
+      if (!typed) bad.push('제품군 칸을 못 찾음');
+      else {
+        await sleep(200);
+        await page.evaluate(() => Array.from(document.querySelectorAll('button')).find((e) => (e.textContent || '').trim() === '저장')?.click());
+        const bodyHas = (re) => page.waitForFunction((src) => new RegExp(src).test(document.body.textContent || ''), { timeout: 5000 }, re).then(() => true).catch(() => false);
+        if (!(await bodyHas('후기 1개도 「피오나점검」로 옮길까요'))) bad.push('「후기 1개도 옮길까요?」 창이 안 뜸');
+        else {
+          const clickClose = () => page.evaluate(() => { const b = Array.from(document.querySelectorAll('button')).filter((e) => (e.textContent || '').trim() === '닫기').pop(); b?.click(); return !!b; });
+          await clickClose();
+          if (!(await bodyHas('제품만 「피오나점검」로 바꿀까요'))) bad.push('「제품만 바꿀까요?」 창이 안 뜸');
+          else { await clickClose(); await sleep(600); if (patched > 0) bad.push(`둘 다 닫았는데 저장 요청 ${patched}건이 나감`); }
+        }
+      }
+    }
+    page.off('request', onReq);
+    if (bad.length) fail('제품군 바꾸기 — 후기 옮기기 묻기', bad.join(' / ')); else ok('제품군 바꾸기 — 묶인 후기가 있으면 「후기도 옮길까요?」, 닫으면 저장 안 함');
   }
 
   // 금액 칸 — 치는 동안 칸 안에 쉼표가 찍히고 글자 · 음수는 안 들어간다 (제품 등록의 소매가)

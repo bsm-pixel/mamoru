@@ -10,6 +10,7 @@ import { useSetting } from '@/hooks/use-settings';
 import { DEFAULT_CAT_LABELS } from '@/lib/utils/setting-defaults';
 import type { Product } from '@/lib/supabase/types';
 import { confirmAsk } from '@/components/ui/confirm-ask';
+import { askGroupMove, moveGroup } from '@/components/products/group-move';
 import { MoneyInput } from '@/components/ui/money-input';
 
 /* ── 변경 추적 타입 ── */
@@ -160,6 +161,25 @@ export function ProductBulkEditTable({ products, onClose }: Props) {
     const entries = Array.from(editedRows.entries());
     if (entries.length === 0) { toast('변경사항이 없습니다'); return; }
 
+    // 2026-12-01 제품군을 바꾼 행이 있으면 (옛 이름 → 새 이름) 쌍마다 「후기도 옮길까요?」를 저장 전에 묻는다
+    const groupPairs = new Map<string, { from: string; to: string; ids: string[] }>();
+    for (const [productId, changes] of entries) {
+      if (changes.product_group === undefined) continue;
+      const from = (products.find(p => p.id === productId)?.product_group || '').trim();
+      const to = (changes.product_group || '').trim();
+      if (!from || !to || from === to) continue;
+      const key = `${from}→${to}`;
+      const pair = groupPairs.get(key) || { from, to, ids: [] };
+      pair.ids.push(productId);
+      groupPairs.set(key, pair);
+    }
+    const groupMoves: Array<{ from: string; to: string }> = [];
+    for (const pair of groupPairs.values()) {
+      const choice = await askGroupMove(pair.from, pair.to, pair.ids);
+      if (!choice) return; // 저장 취소
+      if (choice === 'all') groupMoves.push({ from: pair.from, to: pair.to });
+    }
+
     setSaving(true);
     setSaveProgress({ done: 0, total: entries.length });
     setFailedIds(new Set());
@@ -219,6 +239,13 @@ export function ProductBulkEditTable({ products, onClose }: Props) {
 
     setSaving(false);
     setFailedIds(newFailed);
+
+    // 제품 저장 뒤 후기 옮기기 — 그 쌍의 제품이 하나라도 저장 실패면 옮기지 않는다(제품·후기가 어긋나지 않게)
+    for (const m of groupMoves) {
+      const pair = groupPairs.get(`${m.from}→${m.to}`);
+      if (pair && pair.ids.some(id => newFailed.has(id))) { toast.error(`「${m.from}」 제품 저장이 실패해 후기는 옮기지 않았습니다`); continue; }
+      await moveGroup(m.from, m.to);
+    }
 
     if (newFailed.size === 0) {
       toast.success(`${successCount}개 제품 수정 완료`);

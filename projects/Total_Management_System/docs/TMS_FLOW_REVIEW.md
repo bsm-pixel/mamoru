@@ -72,6 +72,10 @@
 ### (D) 상품별 매칭 — YES
 - `api/reviews/public`: `imweb_no` → `products.product_group` resolve → 같은 **제품군 전체 리뷰 묶어** 노출(색상만 다른 동일 가위 등)
 - product_group 미설정 상품은 `meta.imweb_product_no` 단독 매칭. 위젯 `?group=` 수동 지정도 지원(1순위)
+- **제품군 이름 바꾸기(2026-12-01)**: `reviews.product_group`은 작성 시점 복사본이라 제품 쪽만 바꾸면 끊긴다.
+  제품 상세·일괄 수정 표에서 제품군을 바꾸면 `GET /api/products/group`(묶인 후기·다른 제품 수)으로 묻고,
+  「옮기기」면 저장 뒤 `POST /api/products/group {from,to}`가 products·reviews의 해당 값을 한꺼번에 바꾼다(후기 쪽 실패 시 제품 쪽 원복).
+  공용 모듈 `components/products/group-move.ts`. `meta.product_group`(복사본)은 조회에 안 쓰여 그대로 둔다.
 
 ---
 

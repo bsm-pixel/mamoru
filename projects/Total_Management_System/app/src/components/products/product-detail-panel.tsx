@@ -25,6 +25,7 @@ import { useProductCategoryOptions } from '@/hooks/use-product-categories';
 import { useCampaigns } from '@/hooks/use-events';
 import { DEFAULT_CAT_LABELS } from '@/lib/utils/setting-defaults';
 import { confirmAsk } from '@/components/ui/confirm-ask';
+import { askGroupMove, moveGroup } from '@/components/products/group-move';
 import { MoneyInput } from '@/components/ui/money-input';
 
 // 2026-10-29 아임웹 연동 매칭 코드 안내 — 상품 동기화는 ①아임웹 상품번호 ②SKU = 아임웹 「자체 상품코드」 순으로 연결한다
@@ -193,6 +194,11 @@ export function ProductDetailPanel({ productId, mode = 'view', duplicateData, on
 
   async function handleSave() {
     if (!productId) return;
+    // 2026-12-01 제품군 변경 시 후기 이동 여부 확인 (저장 전에 묻는다)
+    const oldGroup = (data?.product?.product_group || '').trim();
+    const newGroup = (form.product_group || '').trim();
+    const groupChoice = await askGroupMove(oldGroup, newGroup, [productId]);
+    if (!groupChoice) return;
     // 재고 미사용 전환: use_stock OFF → stock_quantity = -1
     const stockUpdate = !form.use_stock && data?.product?.stock_quantity !== -1
       ? { stock_quantity: -1 }
@@ -230,6 +236,12 @@ export function ProductDetailPanel({ productId, mode = 'view', duplicateData, on
         ? { tags: mergeLsTags((data?.product?.tags as Record<string, unknown>) || {}, stockGroup) }
         : {}),
     });
+    if (groupChoice === 'all') {
+      // 제품 저장이 끝난 뒤 제품군 이름을 제품·후기 전부 바꾼다 (이 제품은 이미 새 이름이라 다른 제품·후기만 바뀜)
+      await moveGroup(oldGroup, newGroup);
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['reviews'] });
+    }
     setEditing(false);
   }
 
@@ -638,7 +650,7 @@ export function ProductDetailPanel({ productId, mode = 'view', duplicateData, on
             </div>
             <div>
               <label className="text-xs text-neutral-500">제품군 (리뷰 그룹)</label>
-              <input type="text" value={form.product_group} onChange={(e) => setForm({ ...form, product_group: e.target.value })}
+              <input data-product-group type="text" value={form.product_group} onChange={(e) => setForm({ ...form, product_group: e.target.value })}
                 placeholder="예: R4, M5, CS600"
                 className="w-full h-9 px-3 rounded-lg border border-neutral-200 bg-stone-50 text-sm placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-stone-400" />
             </div>
