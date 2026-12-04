@@ -806,6 +806,26 @@ async function pcChecks(browser) {
     if (bad.length) fail('5초 되돌리기 — 반품 취소', bad.join(' / ')); else ok('5초 되돌리기 — 반품 취소를 되돌리면 실행되지 않음');
   }
 
+  // 알림 대표 창 (2026-12-04) — TMS 창을 여러 개 열어도 알림 · 소리는 한 창만 맡는다. 맡은 창을 닫으면 다른 창이 이어받는다
+  {
+    const bad = [];
+    const extra = [];
+    try {
+      for (let i = 0; i < 2; i++) { const { page: p } = await newPage(browser, { mobile: false }); await open(p, '/dashboard'); extra.push(p); }
+      await open(page, '/dashboard');
+      await sleep(1500);
+      const q = () => page.evaluate(async () => { const s = await navigator.locks.query(); const f = (a) => (a || []).filter((l) => l.name === 'mamoru-push-leader').length; return { held: f(s.held), pending: f(s.pending) }; });
+      const a = await q();
+      if (a.held !== 1 || a.pending !== 2) bad.push(`창 3개인데 맡은 창 ${a.held} · 기다리는 창 ${a.pending}`);
+      await extra[0].close(); extra.shift();
+      await sleep(1000);
+      const b = await q();
+      if (b.held !== 1 || b.pending !== 1) bad.push(`창 하나 닫은 뒤 맡은 창 ${b.held} · 기다리는 창 ${b.pending}`);
+    } catch (e) { bad.push(`점검 실패: ${String(e).slice(0, 80)}`); }
+    for (const p of extra) await p.close().catch(() => {});
+    if (bad.length) fail('알림 대표 창', bad.join(' / ')); else ok('알림 대표 창 — 창 3개 열어도 1개만 맡음 · 닫으면 다음 창이 이어받음');
+  }
+
   // 주의 고객 (2026-12-04) — 목록엔 「주의」 글자 없이 작은 점만(사유는 마우스 올림), 상세 맨 위엔 사유 한 줄
   await open(page, '/customers');
   {
