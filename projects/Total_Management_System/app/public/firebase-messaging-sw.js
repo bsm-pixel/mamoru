@@ -34,9 +34,43 @@ self.addEventListener('push', (event) => {
   // 🔴 2026-09-29: 표시 직후 "받았음" 신호 → 서버가 2분 안에 휴대폰 수신을 확인 못 하면 사장님 메일
   //    (로그인 여부와 무관하게 동작 — /api/push/ack 는 무인증)
   event.waitUntil(
-    self.registration.showNotification(title, options).then(() => ackReceived(payload.data?.nid))
+    deliver(title, options).then(() => ackReceived(payload.data?.nid))
   );
 });
+
+// 2026-12-04 화면 안 알림 카드(B안) — TMS 를 보고 있으면 윈도우 알림 대신 화면 안 카드로.
+//   보이는 TMS 창에 「이 알림 띄울래?」(PUSH_IN_APP)를 묻고 1초 안에 「띄웠다」는 답이 오면 윈도우 알림을 띄우지 않는다.
+//   답이 없으면(창이 없음 · 가려짐 · 카드가 없는 화면(/contract 서명 등) · 화면 고장) 예전처럼 윈도우 알림 — 알림을 놓치는 일은 없다.
+async function askVisibleWindows(title, options) {
+  let wins = [];
+  try { wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); } catch { return false; }
+  const visible = wins.filter((c) => {
+    try { return c.visibilityState === 'visible' && new URL(c.url).origin === self.location.origin; } catch { return false; }
+  });
+  if (visible.length === 0) return false;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    setTimeout(() => finish(false), 1000);
+    for (const c of visible) {
+      try {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = (e) => { if (e.data === 'shown') finish(true); };
+        c.postMessage({ type: 'PUSH_IN_APP', title, body: options.body, url: (options.data && options.data.url) || '/dashboard', tag: options.tag }, [ch.port2]);
+      } catch { /* 이 창은 건너뜀 */ }
+    }
+  });
+}
+
+async function deliver(title, options, skipIfShown) {
+  if (await askVisibleWindows(title, options)) return;
+  if (skipIfShown) {
+    // 예비 길(실시간) — 같은 꼬리표 알림이 이미 떠 있으면 다시 띄우지 않는다(윈도우 크롬은 바꿔치기해도 팝업을 또 띄움)
+    const shown = await self.registration.getNotifications({ tag: options.tag }).catch(() => []);
+    if (shown.length > 0) return;
+  }
+  return self.registration.showNotification(title, options);
+}
 
 // 페이지가 Cache API 에 넣어둔 기기 id (SW 에선 localStorage 를 못 읽는다) — use-push-notifications 참고
 async function readDeviceId() {
@@ -81,6 +115,14 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 // { type: 'DISMISS', tag: 'mamoru-as_received-AS-YYYYMMDD-NNN' }
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  // 예비 윈도우 알림 요청(대표 창이 실시간으로 받은 것) — 푸시가 안 왔을 때만 뜬다
+  if (data.type === 'FALLBACK_SHOW' && data.title && data.tag) {
+    event.waitUntil(deliver(data.title, {
+      body: data.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: data.tag,
+      data: { url: data.url || '/dashboard', tag: data.tag }, requireInteraction: true,
+    }, true));
+    return;
+  }
   if (data.type === 'DISMISS' && data.tag) {
     event.waitUntil(
       self.registration.getNotifications({ tag: data.tag }).then((notifs) => {

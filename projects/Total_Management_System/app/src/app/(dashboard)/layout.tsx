@@ -12,6 +12,7 @@ import { QuickFind } from '@/components/layout/quick-find';
 import { InputKeys } from '@/components/layout/input-keys';
 import { UnifiedPrepHost } from '@/components/shared/unified-prep-host';
 import { OfflineBanner } from '@/components/layout/offline-banner';
+import { NoticeCards } from '@/components/layout/notice-cards';
 
 export default function DashboardLayout({
   children,
@@ -52,6 +53,7 @@ export default function DashboardLayout({
       <InputKeys />
       <UnifiedPrepHost />
       <OfflineBanner />
+      <NoticeCards />
     </div>
   );
 }

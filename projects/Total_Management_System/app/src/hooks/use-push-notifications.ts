@@ -79,30 +79,24 @@ export function usePushNotifications() {
         { event: 'INSERT', schema: 'public', table: 'push_notifications' },
         (payload) => {
           const data = payload.new as { title: string; body: string; url?: string; tag?: string };
-          if (!isLeader.current) return; // 대표 창이 아니면 아무것도 안 함(알림 · 소리는 대표 창 한 곳에서만)
+          const tag = data.tag || 'mamoru-push';
+          // 2026-12-04 화면 안 알림 카드(B안) — 열려 있는 모든 TMS 창에 카드를 넣는다(components/layout/notice-cards). 같은 꼬리표면 한 번만 보인다
+          window.dispatchEvent(new CustomEvent('mamoru:notice', { detail: { title: data.title, body: data.body, url: data.url, tag } }));
+          if (!isLeader.current) return; // 소리 · 예비 윈도우 알림은 대표 창 한 곳에서만
 
-          // 브라우저 알림 — 2026-11-22: 탭이 직접 띄우던 것(new Notification)을 서비스 워커로 옮김.
-          //   윈도우 크롬은 탭이 띄운 알림과 서비스 워커(FCM)가 띄운 알림을 다른 출처로 봐서, 같은 tag 여도
-          //   하나로 합치지 못하고 두 번 떴다(「각인 문구 도착」 2번). 같은 곳(서비스 워커)에서 같은 tag 로 띄우면
-          //   먼저 뜬 것을 조용히 바꿔치기 한다. 누르면 서비스 워커의 notificationclick 이 data.url 로 연다.
+          // 예비 윈도우 알림 — 푸시(FCM)가 안 왔을 때만. 3초 뒤 서비스 워커에 맡긴다:
+          //   보이는 TMS 창이 카드를 띄웠으면 안 띄우고, 같은 꼬리표 알림이 이미 떠 있어도 안 띄운다(firebase-messaging-sw.js 의 deliver)
           if ('Notification' in window && Notification.permission === 'granted') {
-            const tag = data.tag || 'mamoru-push';
             const showInPage = () => {
+              if (document.visibilityState === 'visible') return; // 이 창을 보고 있으면 카드로 충분
               const notif = new Notification(data.title, { body: data.body, icon: '/icon-192.png', tag, requireInteraction: true });
               notif.onclick = () => { window.focus(); if (data.url) window.location.href = data.url; notif.close(); };
             };
-            // 2026-12-04 예비 알림은 푸시(FCM)가 안 왔을 때만 — 3초 기다렸다가 같은 tag 알림이 이미 떠 있으면 띄우지 않는다.
-            //   윈도우 크롬은 같은 tag 로 바꿔치기해도 팝업을 다시 띄워서, 푸시 1개 + 창 수만큼 쌓였다
             setTimeout(() => {
               const sw = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistration() : Promise.resolve(undefined);
-              sw.then(async (reg) => {
-                if (!reg) { showInPage(); return; }
-                const shown = await reg.getNotifications({ tag }).catch(() => []);
-                if (shown.length > 0) return; // 푸시가 이미 띄움
-                return reg.showNotification(data.title, {
-                  body: data.body, icon: '/icon-192.png', badge: '/icon-192.png', tag,
-                  data: { url: data.url || '/dashboard', tag }, requireInteraction: true,
-                });
+              sw.then((reg) => {
+                if (!reg?.active) { showInPage(); return; }
+                reg.active.postMessage({ type: 'FALLBACK_SHOW', title: data.title, body: data.body, url: data.url || '/dashboard', tag });
               }).catch(showInPage);
             }, 3000);
           }

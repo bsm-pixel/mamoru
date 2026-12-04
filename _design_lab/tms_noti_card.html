@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMS 알림 카드 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --void:#1A1A1A; --cream:#FAF9F7; --line:#E4E2DD; --mute:#8A8782; --ink2:#55524D; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:Pretendard, system-ui, sans-serif; background:#EFEDE8; color:var(--void); padding:32px; }
+  h1 { font-size:18px; font-weight:700; margin-bottom:4px; }
+  .lead { font-size:13px; color:var(--ink2); margin-bottom:28px; }
+  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; }
+  .opt h2 { font-size:14px; font-weight:700; margin-bottom:2px; }
+  .opt p.d { font-size:12px; color:var(--ink2); margin-bottom:10px; min-height:34px; }
+  /* 가짜 TMS 화면 */
+  .screen { position:relative; height:520px; background:var(--cream); border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .side { position:absolute; left:0; top:0; bottom:0; width:54px; background:var(--void); }
+  .side i { display:block; width:22px; height:3px; background:#555; margin:22px auto 0; border-radius:2px; }
+  .top { position:absolute; left:54px; right:0; top:0; height:44px; border-bottom:1px solid var(--line); background:#fff; }
+  .rows { position:absolute; left:70px; right:16px; top:60px; }
+  .rows b { display:block; height:34px; border-bottom:1px solid var(--line); }
+  .rows b::before { content:''; display:block; width:42%; height:8px; background:#E9E6E0; border-radius:2px; position:relative; top:13px; }
+  .rows b:nth-child(odd)::before { width:58%; }
+  .stack { position:absolute; right:14px; bottom:14px; width:290px; display:flex; flex-direction:column; gap:8px; }
+
+  /* ── A안: 밝은 카드 ── */
+  .a { background:#fff; border:1px solid var(--void); border-radius:4px; padding:12px 12px 10px; }
+  .a .head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .logo { width:18px; height:18px; }
+  .kind { font-size:11px; font-weight:700; letter-spacing:.02em; }
+  .time { margin-left:auto; font-size:11px; color:var(--mute); }
+  .x { font-size:14px; color:var(--mute); margin-left:6px; line-height:1; }
+  .a .t { font-size:14px; font-weight:700; margin-bottom:2px; }
+  .a .b { font-size:12.5px; color:var(--ink2); line-height:1.45; }
+  .a .act { display:flex; gap:6px; margin-top:10px; }
+  .btn { height:30px; padding:0 12px; font-size:12px; font-weight:600; border-radius:2px; display:inline-flex; align-items:center; }
+  .btn.p { background:var(--void); color:#fff; flex:1; justify-content:center; }
+  .btn.g { border:1px solid var(--line); color:var(--ink2); }
+  .more { font-size:11px; color:var(--ink2); background:#fff; border:1px solid var(--line); border-radius:4px; padding:7px 12px; display:flex; justify-content:space-between; }
+
+  /* ── B안: 검은 카드 ── */
+  .bk { background:var(--void); color:#fff; border-radius:4px; padding:14px 14px 12px; }
+  .bk .head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .bk .logo { filter:invert(1); }
+  .bk .kind { color:#fff; }
+  .bk .time, .bk .x { color:#8d8a85; }
+  .bk .t { font-size:15px; font-weight:700; margin-bottom:3px; }
+  .bk .b { font-size:12.5px; color:#BDBAB4; line-height:1.45; }
+  .bk .act { display:flex; gap:6px; margin-top:12px; }
+  .bk .btn.p { background:#fff; color:var(--void); }
+  .bk .btn.g { border-color:#444; color:#BDBAB4; }
+  .bk + .more { background:var(--void); color:#BDBAB4; border-color:var(--void); }
+
+  /* ── C안: 얇은 띠 ── */
+  .c { background:#fff; border:1px solid var(--line); border-left:3px solid var(--void); border-radius:2px; padding:9px 10px; display:flex; align-items:center; gap:10px; }
+  .c .txt { flex:1; min-width:0; }
+  .c .t { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c .b { font-size:11.5px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c .k { font-size:10px; font-weight:700; border:1px solid var(--void); padding:2px 5px; border-radius:2px; white-space:nowrap; }
+  .c .go { font-size:12px; font-weight:700; white-space:nowrap; }
+  .note { margin-top:28px; font-size:12px; color:var(--ink2); line-height:1.7; }
+</style>
+</head>
+<body>
+  <h1>TMS 알림 카드 시안 — 화면 오른쪽 아래에 뜨는 자체 알림</h1>
+  <p class="lead">TMS를 보고 있을 때는 이 카드만 뜨고 윈도우 알림은 뜨지 않습니다. 안 보고 있을 때만 윈도우 알림 1개. (이름은 가짜 자료)</p>
+
+  <div class="grid">
+    <div class="opt">
+      <h2>A안 — 밝은 카드</h2>
+      <p class="d">TMS 화면과 같은 톤. 검은 테두리 한 줄로 구분. 버튼 2개.</p>
+      <div class="screen"><div class="side"><i></i><i></i><i></i><i></i></div><div class="top"></div>
+        <div class="rows"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="stack">
+          <div class="a">
+            <div class="head"><img class="logo" src="../projects/Total_Management_System/app/public/icon-192.png" alt=""><span class="kind">복원수리 · 매장방문</span><span class="time">방금</span><span class="x">✕</span></div>
+            <div class="t">홍길동님 매장방문 수리 접수</div>
+            <div class="b">12월 5일(토) 14:30 · 가위 2자루</div>
+            <div class="act"><span class="btn p">바로 열기</span><span class="btn g">나중에</span></div>
+          </div>
+          <div class="more"><span>상담 접수 외 2건</span><span>모두 보기</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="opt">
+      <h2>B안 — 검은 카드</h2>
+      <p class="d">밝은 화면 위에서 가장 눈에 띔. 1초 안에 알아챔. 브랜드 검정.</p>
+      <div class="screen"><div class="side"><i></i><i></i><i></i><i></i></div><div class="top"></div>
+        <div class="rows"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="stack">
+          <div class="bk">
+            <div class="head"><img class="logo" src="../projects/Total_Management_System/app/public/icon-192.png" alt=""><span class="kind">복원수리 · 매장방문</span><span class="time">방금</span><span class="x">✕</span></div>
+            <div class="t">홍길동님 매장방문 수리 접수</div>
+            <div class="b">12월 5일(토) 14:30 · 가위 2자루</div>
+            <div class="act"><span class="btn p">바로 열기</span><span class="btn g">나중에</span></div>
+          </div>
+          <div class="more"><span>상담 접수 외 2건</span><span>모두 보기</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="opt">
+      <h2>C안 — 얇은 띠</h2>
+      <p class="d">가장 조용함. 한 줄씩 쌓임. 일하는 화면을 거의 안 가림.</p>
+      <div class="screen"><div class="side"><i></i><i></i><i></i><i></i></div><div class="top"></div>
+        <div class="rows"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="stack">
+          <div class="c"><span class="k">후기</span><div class="txt"><div class="t">김철수님 새 리뷰 ★5</div><div class="b">정말 친절하고 만족스러운 상담…</div></div><span class="go">열기 →</span></div>
+          <div class="c"><span class="k">상담</span><div class="txt"><div class="t">이영희님 출장 상담 접수</div><div class="b">강남구 · 12월 6일 희망</div></div><span class="go">열기 →</span></div>
+          <div class="c"><span class="k">복원수리</span><div class="txt"><div class="t">홍길동님 매장방문 수리 접수</div><div class="b">12월 5일(토) 14:30 · 가위 2자루</div></div><span class="go">열기 →</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">
+    공통 동작 — 소리 1번 · [바로 열기]를 누르면 그 건 상세로 이동 · 누르지 않으면 계속 떠 있음(놓치지 않게) · 여러 건이면 「외 N건」으로 묶음 · Esc 또는 ✕로 닫기 · 닫아도 종 모양 알림함에는 남음
+  </p>
+</body>
+</html>

@@ -806,6 +806,37 @@ async function pcChecks(browser) {
     if (bad.length) fail('5초 되돌리기 — 반품 취소', bad.join(' / ')); else ok('5초 되돌리기 — 반품 취소를 되돌리면 실행되지 않음');
   }
 
+  // 화면 안 알림 카드 (2026-12-04 · B안) — 같은 알림이 두 번 와도 카드 1장 · 둘째 건은 「모두 보기」로 묶임 · [나중에] · [바로 열기] 로 이동
+  await open(page, '/dashboard');
+  {
+    const bad = [];
+    const send = (d) => page.evaluate((x) => window.dispatchEvent(new CustomEvent('mamoru:notice', { detail: x })), d);
+    const count = () => page.evaluate(() => document.querySelectorAll('[data-notice-card]').length);
+    try {
+      const one = { tag: 'check-notice-1', title: '점검 매장방문 수리 접수', body: '점검손님 매장방문 수리 접수', url: '/repairs' };
+      await send(one); await send(one);
+      await page.waitForSelector('[data-notice-card]', { timeout: 4000 });
+      if ((await count()) !== 1) bad.push(`같은 알림 두 번인데 카드 ${await count()}장`);
+      const t = await page.evaluate(() => document.querySelector('[data-notice-card]')?.textContent || '');
+      if (!t.includes('복원수리') || !t.includes('점검 매장방문 수리 접수')) bad.push(`카드 글이 다름: ${t.slice(0, 60)}`);
+      await send({ tag: 'check-notice-2', title: '점검 상담 접수', body: '', url: '/consultations' });
+      await sleep(300);
+      if ((await count()) !== 1) bad.push(`두 건일 때 펼친 카드 ${await count()}장(1장이어야)`);
+      const more = await page.evaluate(() => document.querySelector('[data-notice-more]')?.textContent || '');
+      if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/notice-pc.png' }); // 눈으로 볼 때만
+      if (!more.includes('점검 매장방문 수리 접수') || !more.includes('모두 보기')) bad.push(`묶음 줄이 다름: ${more}`);
+      await page.evaluate(() => document.querySelector('[data-notice-later]')?.click()); // 맨 위(상담)를 미룸
+      await sleep(300);
+      const after = await page.evaluate(() => ({ card: document.querySelector('[data-notice-card]')?.textContent || '', more: document.querySelector('[data-notice-more]')?.textContent || '' }));
+      if (!after.card.includes('점검 매장방문 수리 접수')) bad.push('[나중에] 뒤에 다음 카드가 안 올라옴');
+      if (!after.more.includes('미뤄 둔 알림 1건')) bad.push(`미뤄 둔 건수가 안 보임: ${after.more}`);
+      await page.evaluate(() => document.querySelector('[data-notice-open]')?.click());
+      await page.waitForFunction(() => window.location.pathname === '/repairs', { timeout: 8000 });
+      if ((await count()) !== 0) bad.push('[바로 열기] 뒤에도 카드가 남음');
+    } catch (e) { bad.push(`카드가 안 뜨거나 이동 안 됨: ${String(e).slice(0, 80)}`); }
+    if (bad.length) fail('화면 안 알림 카드', bad.join(' / ')); else ok('화면 안 알림 카드 — 같은 알림 1장 · 묶음 · [나중에] · [바로 열기] 로 이동');
+  }
+
   // 알림 대표 창 (2026-12-04) — TMS 창을 여러 개 열어도 알림 · 소리는 한 창만 맡는다. 맡은 창을 닫으면 다른 창이 이어받는다
   {
     const bad = [];
@@ -1152,6 +1183,31 @@ async function mobileChecks(browser) {
     if (await broken(page)) over.push(`${url}: 화면이 깨짐`);
   }
   if (over.length) fail('휴대폰 — 옆으로 넘치지 않음', over.join(' / ')); else ok(`휴대폰 — 옆으로 넘치지 않음 (${PAGES.length}개 화면)`);
+
+  // 휴대폰 알림 카드 (2026-12-04) — 화면 폭 안 · 아래 메뉴를 가리지 않음 · 버튼이 눌림
+  await open(page, '/dashboard');
+  {
+    const bad = [];
+    try {
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent('mamoru:notice', { detail: { tag: 'check-m-1', title: '점검 매장방문 수리 접수 — 이름이 아주 긴 고객님의 접수 알림입니다', body: '점검손님 매장방문 수리 접수 · 내용이 길어도 화면 밖으로 나가지 않아야 합니다', url: '/repairs' } })));
+      await page.waitForSelector('[data-notice-card]', { timeout: 4000 });
+      if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/notice-mobile.png' });
+      const m = await page.evaluate(() => {
+        const r = document.querySelector('[data-notice-card]').getBoundingClientRect();
+        const nav = Array.from(document.querySelectorAll('nav')).map((n) => n.getBoundingClientRect()).filter((b) => b.width > 0 && b.bottom >= window.innerHeight - 2).sort((x, y) => x.top - y.top)[0];
+        const btn = document.querySelector('[data-notice-open]').getBoundingClientRect();
+        return { left: r.left, right: r.right, bottom: r.bottom, vw: window.innerWidth, navTop: nav ? nav.top : null, btnH: btn.height, over: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      if (m.left < 0 || m.right > m.vw) bad.push(`카드가 화면 밖(${Math.round(m.left)}~${Math.round(m.right)} / ${m.vw})`);
+      if (m.over > 1) bad.push(`옆으로 ${m.over}px 넘침`);
+      if (m.navTop != null && m.bottom > m.navTop + 1) bad.push(`아래 메뉴를 ${Math.round(m.bottom - m.navTop)}px 가림`);
+      if (m.btnH < 34) bad.push(`버튼 높이 ${m.btnH}px`);
+      await page.evaluate(() => document.querySelector('[data-notice-close]')?.click());
+      await sleep(300);
+      if (await page.evaluate(() => document.querySelectorAll('[data-notice-card]').length)) bad.push('✕ 로 안 닫힘');
+    } catch (e) { bad.push(`카드가 안 뜸: ${String(e).slice(0, 80)}`); }
+    if (bad.length) fail('휴대폰 — 알림 카드', bad.join(' / ')); else ok('휴대폰 — 알림 카드: 화면 폭 안 · 아래 메뉴 안 가림 · ✕ 로 닫힘');
+  }
 
   // 휴대폰 계약서 작성 — 넘침 없음 · 입력 칸 글자 16px(아이폰 확대 방지) · 서명판이 화면 전체 (2026-11-23 t-261123-sign-ux)
   await open(page, '/contracts/new');
