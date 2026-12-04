@@ -42,7 +42,7 @@ function filterRows(rows, params) {
       continue;
     }
     if (['select', 'order', 'limit', 'offset', 'and', 'on_conflict', 'columns'].includes(col)) continue;
-    const m = /^(eq|in|is|gt|gte|lt|lte)\.(.*)$/s.exec(raw); // gt~lte: 2026-12-01 입고 대기(awaiting_qty=gt.0)
+    const m = /^(eq|in|is|gt|gte|lt|lte|cs)\.(.*)$/s.exec(raw); // gt~lte: 2026-12-01 입고 대기(awaiting_qty=gt.0)
     if (!m) continue;
     const [, op, val] = m;
     // 크기 비교(gt~lte)는 입고 대기 칸에만 — 기간(sale_date 등) 조건까지 걸면 날짜가 고정된 점검 자료가 목록에서 사라진다
@@ -55,6 +55,8 @@ function filterRows(rows, params) {
     else if (op === 'gte') out = out.filter((r) => r[col] != null && Number(r[col]) >= Number(val));
     else if (op === 'lt') out = out.filter((r) => r[col] != null && Number(r[col]) < Number(val));
     else if (op === 'lte') out = out.filter((r) => r[col] != null && Number(r[col]) <= Number(val));
+    // 배열 포함(꼬리표): tags=cs.{주의} — 2026-12-04 주의 고객 · 숨긴 고객 보기
+    else if (op === 'cs') { const need = val.replace(/^{|}$/g, '').split(',').map((v) => v.replace(/^"|"$/g, '')).filter(Boolean); out = out.filter((r) => Array.isArray(r[col]) && need.every((v) => r[col].includes(v))); }
   }
   return out;
 }

@@ -5,6 +5,7 @@ import { Search, X, Plus, User, Loader2 } from 'lucide-react';
 import { useCustomerSearch, useCreateCustomer, type CustomerResult } from '@/hooks/use-customers';
 import { formatPhone } from '@/lib/utils/format';
 import { typingPhone } from '@/lib/utils/validate';
+import { useCautionMap } from '@/hooks/use-activity-types';
 
 export interface SelectedCustomer {
   id: string;
@@ -61,6 +62,7 @@ export function CustomerAutocomplete({ selectedCustomer, onSelect, onClear, show
 
   const { data: results = [], isLoading } = useCustomerSearch(debouncedQuery);
   const createCustomer = useCreateCustomer();
+  const cautionOf = useCautionMap(); // 2026-12-04 주의 고객이면 고른 뒤 조용한 한 줄로 알림 (판매·상담·방문예약·빠른송장 공통)
 
   // 활성 행이 스크롤 밖이면 보이게 (setState 아님 → effect 안전)
   useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest' }); }, [activeIdx]);
@@ -189,6 +191,12 @@ export function CustomerAutocomplete({ selectedCustomer, onSelect, onClear, show
         {selectedCustomer.phone && (
           <div className="text-xs text-neutral-500 px-1">
             연락처: {formatPhone(selectedCustomer.phone)}
+          </div>
+        )}
+        {cautionOf(selectedCustomer.phone) && (
+          <div data-caution-notice className="flex items-center gap-1.5 text-[11px] text-stone-600 px-1">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-stone-700 shrink-0" />
+            {cautionOf(selectedCustomer.phone)}
           </div>
         )}
       </div>

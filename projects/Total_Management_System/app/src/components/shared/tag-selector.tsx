@@ -1,6 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
+import { CAUTION_TAG, visibleTags } from '@/lib/customer/caution';
 
 interface TagSelectorProps {
   availableTags: string[];
@@ -11,7 +12,8 @@ interface TagSelectorProps {
 
 /** 고객 태그 멀티셀렉트 칩 컴포넌트 */
 export function TagSelector({ availableTags, selectedTags, onChange, readonly }: TagSelectorProps) {
-  const unselected = availableTags.filter((t) => !selectedTags.includes(t));
+  // 2026-12-04 예약 꼬리표 「주의」는 칩으로 보이지 않게 (데이터에는 그대로 남고, 고객 상세 [주의 고객 표시]로만 바꾼다)
+  const unselected = availableTags.filter((t) => t !== CAUTION_TAG && !selectedTags.includes(t));
 
   function toggle(tag: string) {
     if (readonly) return;
@@ -26,7 +28,7 @@ export function TagSelector({ availableTags, selectedTags, onChange, readonly }:
 
   return (
     <div className="flex flex-wrap gap-1.5">
-      {selectedTags.map((t) => (
+      {visibleTags(selectedTags).map((t) => (
         <button
           key={t}
           type="button"
@@ -53,8 +55,9 @@ export function TagSelector({ availableTags, selectedTags, onChange, readonly }:
 }
 
 /** 태그 읽기 전용 표시 (목록/상세에서 사용) */
-export function TagBadges({ tags }: { tags?: string[] | null }) {
-  if (!tags || tags.length === 0) return null;
+export function TagBadges({ tags: raw }: { tags?: string[] | null }) {
+  const tags = visibleTags(raw); // 주의 꼬리표는 글자로 안 보임 — 작은 점(ActivityChips)으로만
+  if (tags.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1">
       {tags.map((t) => (

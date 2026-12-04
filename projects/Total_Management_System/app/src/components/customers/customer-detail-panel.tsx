@@ -28,6 +28,9 @@ import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { DangerZone, DangerLink } from '@/components/ui/action-section';
 import Link from 'next/link';
 import { HIDDEN_TAG, isHiddenCustomer } from '@/lib/customer/hidden';
+import { CAUTION_TAG, isCautionCustomer, cautionReason, appendMemoLine, cautionLine, cautionReleaseLine, visibleTags } from '@/lib/customer/caution';
+import { todayKST } from '@/lib/utils/kst';
+import { confirmAsk } from '@/components/ui/confirm-ask';
 import { CopyButton } from '@/components/ui/copy-button';
 import { MoneyInput } from '@/components/ui/money-input';
 
@@ -80,6 +83,9 @@ export function CustomerDetailPanel({ customerId, hideDetailLink, onDeleted }: P
   const [showDelete, setShowDelete] = useState(false);
   const queryClient = useQueryClient();
   const [editMemo, setEditMemo] = useState('');
+  // 2026-12-04 주의 고객 표시 — 사유 입력 칸(열림 여부 · 글)
+  const [cautionOpen, setCautionOpen] = useState(false);
+  const [cautionText, setCautionText] = useState('');
 
   if (isLoading) {
     return <div className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-24" /><Skeleton className="h-48" /></div>;
@@ -200,6 +206,26 @@ export function CustomerDetailPanel({ customerId, hideDetailLink, onDeleted }: P
     setEditingInfo(false);
   }
 
+  // 2026-12-04 주의 고객 — 꼬리표 「주의」 + 메모에 사유 한 줄(해제해도 기록은 남김)
+  const tagsNow: string[] = (c as unknown as { tags?: string[] }).tags || [];
+  const caution = isCautionCustomer(tagsNow);
+  const cautionInfo = caution ? cautionReason(c.memo) : null;
+  async function setCaution(on: boolean) {
+    const reason = cautionText.trim();
+    if (on && !reason) { toast.error('사유를 한 줄 적어 주세요 (사실만)'); return; }
+    const tags = on ? [...tagsNow.filter((t) => t !== CAUTION_TAG), CAUTION_TAG] : tagsNow.filter((t) => t !== CAUTION_TAG);
+    const memo = appendMemoLine(c.memo, on ? cautionLine(todayKST(), reason) : cautionReleaseLine(todayKST()));
+    try {
+      const res = await fetch(`/api/customers/${customerId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tags, memo }) });
+      if (!res.ok) throw new Error();
+      toast.success(on ? '주의 고객으로 표시했습니다 — 내부 화면에만 보입니다' : '주의 표시를 해제했습니다 (메모 기록은 남김)');
+      setCautionOpen(false); setCautionText('');
+      queryClient.invalidateQueries({ queryKey: ['customer', customerId] });
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['caution-customers'] });
+    } catch { toast.error('바꾸지 못했습니다. 연결을 확인해 주세요'); }
+  }
+
   // RFM 분류 (풀페이지에서 흡수)
   const lastSaleDate = (summary as Record<string, unknown>).lastSaleDate as string | null;
   // 2026-11-15 한국 날짜끼리 뺀다 — 전엔 UTC 자정 기준이라 오전 9시 전에는 「-1일 전」이 나왔다
@@ -237,6 +263,13 @@ export function CustomerDetailPanel({ customerId, hideDetailLink, onDeleted }: P
             {c.company_name && ` · ${c.company_name}`}
             {daysSinceLastSale < 999 && <span className="text-neutral-400"> · 마지막 거래 {daysSinceLastSale}일 전</span>}
           </p>
+          {/* 2026-12-04 주의 고객 — 상세 맨 위 한 줄(조용한 회색). 고객 쪽으로는 나가지 않음 */}
+          {caution && (
+            <p data-caution-line className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-stone-600">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-stone-700" />
+              주의 고객{cautionInfo?.reason ? ` · ${cautionInfo.reason}` : ''}{cautionInfo?.date ? <span className="text-neutral-400"> ({cautionInfo.date})</span> : null}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <Button variant="secondary" size="sm" onClick={() => setShowDuplicate(true)} title="같은 매장 동료 등록 (매장명·주소 자동)">
@@ -452,7 +485,7 @@ export function CustomerDetailPanel({ customerId, hideDetailLink, onDeleted }: P
                   <span className="text-xs text-neutral-500">주소</span>
                   <p>{[c.postcode, c.address_road, c.address_detail].filter(Boolean).join(' ') || '-'}</p>
                 </div>
-                {(c as unknown as { tags?: string[] }).tags && (c as unknown as { tags?: string[] }).tags!.length > 0 && (
+                {visibleTags(tagsNow).length > 0 && (
                   <div className="col-span-2">
                     <span className="text-xs text-neutral-500 mb-1 block">태그</span>
                     <TagBadges tags={(c as unknown as { tags?: string[] }).tags} />
@@ -559,6 +592,23 @@ export function CustomerDetailPanel({ customerId, hideDetailLink, onDeleted }: P
       )}
       {/* 2026-11-15 고객 삭제 — 거래·이력이 없는 고객만. 있으면 서버가 무엇이 걸렸는지 알려 주고 막는다 */}
       <DangerZone>
+        {/* 2026-12-04 주의 고객 표시 — 사유(사실만) 필수. 해제해도 메모 기록은 남는다 */}
+        {caution ? (
+          <DangerLink onClick={async () => { if (await confirmAsk(['주의 표시 해제', '목록의 작은 점이 사라집니다. 메모의 사유 기록은 남습니다.'].join(String.fromCharCode(10)))) setCaution(false); }}>
+            주의 고객 표시 해제
+          </DangerLink>
+        ) : cautionOpen ? (
+          <div data-caution-form className="flex items-center gap-1.5 py-1">
+            <input value={cautionText} onChange={(e) => setCautionText(e.target.value)} autoFocus maxLength={80}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) setCaution(true); if (e.key === 'Escape') setCautionOpen(false); }}
+              placeholder="사유 (사실만 · 예: 상담 후 무리한 환불 요구)"
+              className="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-neutral-200 text-xs focus:outline-none focus:ring-2 focus:ring-stone-400" />
+            <button onClick={() => setCaution(true)} className="h-8 px-3 rounded-md bg-stone-900 text-white text-xs font-semibold shrink-0">표시</button>
+            <button onClick={() => { setCautionOpen(false); setCautionText(''); }} className="h-8 px-2 rounded-md text-xs text-neutral-500 shrink-0">닫기</button>
+          </div>
+        ) : (
+          <DangerLink onClick={() => setCautionOpen(true)}>주의 고객으로 표시 (내부에서만 보임)</DangerLink>
+        )}
         {/* 삭제 규칙: 거래 · 이력이 없으면 삭제, 있으면 숨기기(되살릴 수 있음) */}
         <DangerLink onClick={async () => {
           const hidden = isHiddenCustomer(c.tags);

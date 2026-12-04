@@ -36,7 +36,8 @@ const FIXTURES = {
   tables: {
     customers: [
       { id: 'c-check-1', name: '점검고객가', phone: '010-0000-0001', phone_normalized: '01000000001', customer_type: 'B2C', company_name: '점검매장', postcode: '00001', address_road: '점검시 점검로 1', address_detail: '101호', tags: [], memo: null, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z', total_spent: 0, purchase_count: 0 },
-      { id: 'c-check-2', name: '점검고객나', phone: '010-0000-0002', phone_normalized: '01000000002', customer_type: 'B2C', tags: [], memo: null, created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z', total_spent: 0, purchase_count: 0 },
+      { id: 'c-check-2', name: '점검고객나', phone: '010-0000-0002', phone_normalized: '01000000002', customer_type: 'B2C', tags: ['주의'], memo: '[주의 2026-11-30] 점검 사유', // 2026-12-04 주의 고객 점검용
+ created_at: '2026-11-02T00:00:00Z', updated_at: '2026-11-02T00:00:00Z', total_spent: 0, purchase_count: 0 },
       { id: 'c-check-3', name: '점검거래처', phone: '010-0000-0003', phone_normalized: '01000000003', customer_type: 'dealer', is_supplier: true, company_name: null, tags: [], memo: null, default_repair_price: 10000, created_at: '2026-11-03T00:00:00Z', updated_at: '2026-11-03T00:00:00Z', total_spent: 0, purchase_count: 0 },
       { id: 'c-check-4', name: '단가없는상사', phone: '010-0000-0004', phone_normalized: '01000000004', customer_type: 'dealer', company_name: null, tags: [], memo: null, default_repair_price: null, created_at: '2026-11-04T00:00:00Z', updated_at: '2026-11-04T00:00:00Z', total_spent: 0, purchase_count: 0 },
     ],
@@ -803,6 +804,32 @@ async function pcChecks(browser) {
     }
     page.off('request', onReq);
     if (bad.length) fail('5초 되돌리기 — 반품 취소', bad.join(' / ')); else ok('5초 되돌리기 — 반품 취소를 되돌리면 실행되지 않음');
+  }
+
+  // 주의 고객 (2026-12-04) — 목록엔 「주의」 글자 없이 작은 점만(사유는 마우스 올림), 상세 맨 위엔 사유 한 줄
+  await open(page, '/customers');
+  {
+    const bad = [];
+    try {
+      await page.waitForFunction(() => (document.querySelector('main')?.textContent || '').includes('점검고객나'), { timeout: 8000 });
+      await page.waitForSelector('[data-caution-dot]', { timeout: 6000 });
+      const r = await page.evaluate(() => {
+        const dots = Array.from(document.querySelectorAll('[data-caution-dot]')).filter((d) => d.getBoundingClientRect().width > 0);
+        const rowOf = (d) => { let n = d; for (let k = 0; k < 8 && n; k++) { n = n.parentElement; if ((n?.textContent || '').includes('점검고객')) return n.textContent || ''; } return ''; };
+        return { n: dots.length, titles: dots.map((d) => d.getAttribute('title')), rows: dots.map(rowOf), word: Array.from(document.querySelectorAll('main span')).some((s) => s.children.length === 0 && s.textContent === '주의') };
+      });
+      if (r.n === 0) bad.push('목록에 점이 안 보임');
+      if (r.rows.some((t) => t.includes('점검고객가'))) bad.push('주의 아닌 고객에도 점');
+      if (!r.titles.every((t) => (t || '').includes('점검 사유'))) bad.push(`점의 사유 글이 다름: ${r.titles.join('|')}`);
+      if (r.word) bad.push('「주의」 글자가 칩으로 보임');
+    } catch { bad.push('목록에 주의 점이 안 뜸'); }
+    await open(page, '/customers?id=c-check-2');
+    try {
+      await page.waitForSelector('[data-caution-line]', { timeout: 8000 });
+      const t = await page.evaluate(() => Array.from(document.querySelectorAll('[data-caution-line]')).map((e) => e.textContent || '').join('|'));
+      if (!t.includes('점검 사유')) bad.push(`상세 한 줄에 사유가 없음: ${t}`);
+    } catch { bad.push('상세 맨 위 주의 한 줄이 안 보임'); }
+    if (bad.length) fail('주의 고객 표시', bad.join(' / ')); else ok('주의 고객 — 목록은 작은 점만 · 상세 맨 위 사유 한 줄');
   }
 
   // 5초 되돌리기 — 고객 메모를 지우면 [되돌리기] 가 뜨고, 누르면 되살리는 요청이 나간다 (2026-11-22)
