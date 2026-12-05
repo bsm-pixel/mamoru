@@ -139,6 +139,7 @@ self.addEventListener('message', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = event.notification.data?.url || '/dashboard';
+  const clickedTag = event.notification.tag || ''; // 2026-12-05 누른 알림 1건의 카드만 치우게 꼬리표를 같이 보낸다
 
   event.waitUntil((async () => {
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -159,7 +160,7 @@ self.addEventListener('notificationclick', (event) => {
       // PWA standalone(Android Chrome 등)에서 focused.navigate() 가 막히는 경우 대비:
       // 클라이언트(NotificationNavigator)에 postMessage 로 navigate 요청 → Next.js router 가 처리 (2026-05-23 fix)
       try {
-        focused.postMessage({ type: 'NAVIGATE_FROM_NOTIFICATION', url: targetUrl });
+        focused.postMessage({ type: 'NAVIGATE_FROM_NOTIFICATION', url: targetUrl, tag: clickedTag });
       } catch {
         // postMessage 실패해도 navigate 시도는 진행
       }

@@ -850,6 +850,25 @@ async function pcChecks(browser) {
     if (bad.length) fail('화면 안 알림 카드', bad.join(' / ')); else ok('화면 안 알림 카드 — 같은 알림 1장 · 묶음 · [나중에] · [바로 열기] 로 이동');
   }
 
+  // 윈도우 알림을 눌러 들어오면 그 1건의 카드만 치움 (2026-12-05) — 같은 화면으로 가는 다른 카드는 남는다
+  await open(page, '/dashboard');
+  {
+    const bad = [];
+    try {
+      const send = (d) => page.evaluate((x) => window.dispatchEvent(new CustomEvent('mamoru:notice', { detail: x })), d);
+      await send({ tag: 'check-click-1', title: '점검 상담 접수 가', body: '', url: '/consultations' });
+      await send({ tag: 'check-click-2', title: '점검 상담 접수 나', body: '', url: '/consultations' });
+      await page.waitForSelector('[data-notice-more]', { timeout: 4000 });
+      await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'NAVIGATE_FROM_NOTIFICATION', url: '/dashboard', tag: 'check-click-2' } })));
+      await sleep(400);
+      const left = await page.evaluate(() => Array.from(document.querySelectorAll('[data-notice-card]')).map((e) => e.textContent || '').join('|'));
+      if (!left.includes('점검 상담 접수 가')) bad.push(`누르지 않은 카드가 안 남음: ${left.slice(0, 60)}`);
+      if (left.includes('점검 상담 접수 나')) bad.push('누른 알림의 카드가 안 치워짐');
+      await page.evaluate(() => document.querySelector('[data-notice-close]')?.click());
+    } catch (e) { bad.push(`점검 실패: ${String(e).slice(0, 80)}`); }
+    if (bad.length) fail('윈도우 알림 누름 — 그 1건만 치움', bad.join(' / ')); else ok('윈도우 알림 누름 — 그 1건의 카드만 치우고 나머지는 남음');
+  }
+
   // 알림 대표 창 (2026-12-04) — TMS 창을 여러 개 열어도 알림 · 소리는 한 창만 맡는다. 맡은 창을 닫으면 다른 창이 이어받는다
   {
     const bad = [];

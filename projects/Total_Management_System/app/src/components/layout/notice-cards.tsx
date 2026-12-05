@@ -47,7 +47,10 @@ export function NoticeCards() {
         // 지금 보이는 창일 때만 「띄웠다」 — 아무 창도 답하지 않으면 서비스 워커가 윈도우 알림을 띄운다
         if (document.visibilityState === 'visible') event.ports?.[0]?.postMessage('shown');
       } else if (d.type === 'NAVIGATE_FROM_NOTIFICATION' && typeof d.url === 'string') {
-        setList((l) => removeByUrl(l, d.url)); // 윈도우 알림을 눌러 들어왔으면 같은 건의 카드는 치운다
+        // 윈도우 알림을 눌러 들어왔으면 그 1건의 카드만 치운다(2026-12-05 — 전엔 같은 화면으로 가는 카드를 전부 치웠다).
+        //   꼬리표가 안 실려 오면(옛 서비스 워커가 아직 남은 기기) 예전처럼 주소로 치운다
+        if (typeof d.tag === 'string' && d.tag) { closedRef.current.set(d.tag, Date.now()); setList((l) => removeNotice(l, d.tag)); }
+        else setList((l) => removeByUrl(l, d.url));
       }
     };
     const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
