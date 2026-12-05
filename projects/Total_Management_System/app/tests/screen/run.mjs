@@ -768,6 +768,15 @@ async function pcChecks(browser) {
         await page.waitForSelector('[data-sale-repair-tag]', { timeout: 6000 });
         await page.click('[data-sale-repair-tag]');
         await page.waitForFunction(() => /꼬리표 출력 ·/.test(document.body.textContent || '') && /AS-CHECK-0002|점검판매/.test(document.body.textContent || ''), { timeout: 8000 });
+        // 2026-12-05 좌우 맞춤 — 처음 값 왼쪽 2.5mm, 오른쪽 버튼 한 번 = 0.5mm
+        const shift0 = await page.$eval('[data-tag-shift-value]', (e) => e.textContent || '').catch(() => '');
+        if (shift0 !== '왼쪽 2.5mm') bad.push(`꼬리표 좌우 맞춤 처음 값이 「${shift0}」 (왼쪽 2.5mm 여야 함)`);
+        await page.click('[data-tag-shift-right]');
+        await sleep(300);
+        const shift1 = await page.$eval('[data-tag-shift-value]', (e) => e.textContent || '').catch(() => '');
+        if (shift1 !== '왼쪽 2mm') bad.push(`꼬리표 좌우 맞춤 [오른쪽] 한 번 뒤 「${shift1}」 (왼쪽 2mm 여야 함)`);
+        await page.click('[data-tag-shift-left]');
+        await sleep(300);
         await page.keyboard.press('Escape');
       } catch { bad.push('「함께 맡은 가위」 옆 [꼬리표] 또는 출력 창이 안 뜸'); }
     }

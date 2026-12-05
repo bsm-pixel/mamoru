@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { X, Printer, FileDown, Minus, Plus } from 'lucide-react';
+import { X, Printer, FileDown, Minus, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSetting } from '@/hooks/use-settings';
+import { TAG_SHIFT_KEY, TAG_SHIFT_DEFAULT, TAG_SHIFT_STEP, TAG_SHIFT_MAX, clampTagShift, tagShiftLabel } from '@/lib/label/repair-tag-shift';
 import toast from 'react-hot-toast';
 import { buildRepairTagItems, renderRepairTagsPreview, renderRepairTagsZpl, type RepairTagItem } from '@/lib/label/repair-tag';
 import { sendZplToPrinter, downloadZpl } from '@/lib/label/browser-print';
@@ -32,6 +35,20 @@ export function RepairTagPrintModal({ entries, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const multi = entries.length > 1;
 
+  // 2026-12-05 좌우 맞춤 — 롤마다 좌우가 조금씩 달라 출력 창에서 0.5mm씩 맞춘다. 누르는 즉시 저장(다음 출력에도 그대로)
+  const qc = useQueryClient();
+  const savedShift = clampTagShift(useSetting<number>(TAG_SHIFT_KEY, TAG_SHIFT_DEFAULT));
+  const [shiftEdit, setShiftEdit] = useState<number | null>(null);
+  const shift = shiftEdit ?? savedShift;
+  const moveShift = (d: number) => {
+    const next = clampTagShift(shift + d);
+    if (next === shift) return;
+    setShiftEdit(next);
+    fetch('/api/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ key: TAG_SHIFT_KEY, value: next }] }) })
+      .then((r) => { if (!r.ok) throw new Error(); return qc.invalidateQueries({ queryKey: ['settings'] }); })
+      .catch(() => toast.error('좌우 맞춤 값을 저장하지 못했습니다 — 이번 출력에는 적용됩니다'));
+  };
+
   // 건 순서대로 이어 붙임 → 2개씩 한 칸이라 건 사이에 빈칸이 생기지 않는다(라벨지 절약)
   const items = useMemo<RepairTagItem[]>(
     () => entries.flatMap((e) => buildRepairTagItems(e.name, e.asId, counts[e.id] ?? 1)),
@@ -44,17 +61,17 @@ export function RepairTagPrintModal({ entries, onClose }: Props) {
     let alive = true;
     (async () => {
       try {
-        const p = await renderRepairTagsPreview(items);
+        const p = await renderRepairTagsPreview(items, shift);
         if (alive) setPreviews(p);
       } catch { /* 미리보기 실패는 출력과 무관 */ }
     })();
     return () => { alive = false; };
-  }, [items]);
+  }, [items, shift]);
 
   async function handlePrint() {
     setBusy(true);
     try {
-      const zpl = await renderRepairTagsZpl(items);
+      const zpl = await renderRepairTagsZpl(items, shift);
       if (await sendZplToPrinter(zpl)) {
         toast.success(`꼬리표 ${total}장 출력 전송됨`);
         onClose();
@@ -69,7 +86,7 @@ export function RepairTagPrintModal({ entries, onClose }: Props) {
   }
 
   async function handleDownload() {
-    downloadZpl(await renderRepairTagsZpl(items), multi ? `tags-${entries.length}건.zpl` : `tag-${entries[0]?.asId || 'repair'}.zpl`);
+    downloadZpl(await renderRepairTagsZpl(items, shift), multi ? `tags-${entries.length}건.zpl` : `tag-${entries[0]?.asId || 'repair'}.zpl`);
   }
 
   const step = (id: string, d: number) => setCounts((c) => ({ ...c, [id]: Math.max(1, Math.min(99, (c[id] ?? 1) + d)) }));
@@ -119,6 +136,19 @@ export function RepairTagPrintModal({ entries, onClose }: Props) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={i} src={src} alt={`꼬리표 ${i + 1}칸`} className="w-full bg-white" style={{ imageRendering: 'pixelated' }} />
               ))}
+            </div>
+          </div>
+
+          {/* 좌우 맞춤 — 글자가 패드 가운데를 벗어나면 쏠린 반대쪽으로 옮긴다(꼬리표에만 적용) */}
+          <div data-tag-shift className="flex items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-neutral-700">좌우 맞춤</p>
+              <p className="text-[11px] text-neutral-400">글자가 쏠려 나오면 반대쪽으로 옮기세요 · 저장됨</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button type="button" data-tag-shift-left onClick={() => moveShift(-TAG_SHIFT_STEP)} disabled={shift <= -TAG_SHIFT_MAX} aria-label="꼬리표 글자를 왼쪽으로 0.5mm" title="왼쪽으로 0.5mm" className="w-8 h-8 rounded-lg border border-neutral-200 flex items-center justify-center hover:bg-neutral-50 disabled:opacity-30"><ChevronLeft size={14} /></button>
+              <span data-tag-shift-value className="w-[76px] text-center text-xs font-bold tabular-nums">{tagShiftLabel(shift)}</span>
+              <button type="button" data-tag-shift-right onClick={() => moveShift(TAG_SHIFT_STEP)} disabled={shift >= TAG_SHIFT_MAX} aria-label="꼬리표 글자를 오른쪽으로 0.5mm" title="오른쪽으로 0.5mm" className="w-8 h-8 rounded-lg border border-neutral-200 flex items-center justify-center hover:bg-neutral-50 disabled:opacity-30"><ChevronRight size={14} /></button>
             </div>
           </div>
 

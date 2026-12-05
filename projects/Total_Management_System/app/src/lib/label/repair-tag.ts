@@ -15,6 +15,7 @@
 import { buildLabel } from './zpl';
 import { MEDIA_YUPO_TAG } from './media';
 import { canvasToGfaField, ensureLabelFonts } from './render-label';
+import { TAG_SHIFT_DEFAULT, tagShiftDots } from './repair-tag-shift';
 
 const DPI = 203;
 const W = 528; // 66mm
@@ -109,8 +110,8 @@ function drawTag(ctx: CanvasRenderingContext2D, item: RepairTagItem, cx: number,
   ctx.restore();
 }
 
-/** 한 칸(꼬리표 2개) 캔버스 */
-function composeUnit(logo: HTMLImageElement | null, left?: RepairTagItem, right?: RepairTagItem): HTMLCanvasElement {
+/** 한 칸(꼬리표 2개) 캔버스. dx = 좌우 맞춤(칸) — 기준 좌표는 그대로 두고 두 패드를 같이 옮긴다(repair-tag-shift.ts) */
+function composeUnit(logo: HTMLImageElement | null, dx: number, left?: RepairTagItem, right?: RepairTagItem): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -118,8 +119,8 @@ function composeUnit(logo: HTMLImageElement | null, left?: RepairTagItem, right?
   if (!ctx) return canvas;
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
-  if (left) drawTag(ctx, left, CX[0], false, logo);
-  if (right) drawTag(ctx, right, CX[1], true, logo);
+  if (left) drawTag(ctx, left, CX[0] + dx, false, logo);
+  if (right) drawTag(ctx, right, CX[1] + dx, true, logo);
   return canvas;
 }
 
@@ -137,17 +138,19 @@ async function ensureTagFonts() {
 }
 
 /** 꼬리표 전체 ZPL — 2개씩 한 칸, 칸마다 1포맷(내용이 다르므로) */
-export async function renderRepairTagsZpl(items: RepairTagItem[]): Promise<string> {
+export async function renderRepairTagsZpl(items: RepairTagItem[], shiftMm: number = TAG_SHIFT_DEFAULT): Promise<string> {
   await ensureTagFonts();
   const logo = await loadLogo();
+  const dx = tagShiftDots(shiftMm);
   return pairs(items)
-    .map(([l, r]) => buildLabel({ widthMm: 66, heightMm: 20.75, dpi: DPI }, [canvasToGfaField(composeUnit(logo, l, r))], 1, MEDIA_YUPO_TAG))
+    .map(([l, r]) => buildLabel({ widthMm: 66, heightMm: 20.75, dpi: DPI }, [canvasToGfaField(composeUnit(logo, dx, l, r))], 1, MEDIA_YUPO_TAG))
     .join('\n');
 }
 
 /** 미리보기 — 칸별 PNG dataURL */
-export async function renderRepairTagsPreview(items: RepairTagItem[]): Promise<string[]> {
+export async function renderRepairTagsPreview(items: RepairTagItem[], shiftMm: number = TAG_SHIFT_DEFAULT): Promise<string[]> {
   await ensureTagFonts();
   const logo = await loadLogo();
-  return pairs(items).map(([l, r]) => composeUnit(logo, l, r).toDataURL('image/png'));
+  const dx = tagShiftDots(shiftMm);
+  return pairs(items).map(([l, r]) => composeUnit(logo, dx, l, r).toDataURL('image/png'));
 }
