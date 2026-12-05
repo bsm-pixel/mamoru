@@ -64,11 +64,12 @@ export function NoticeCards() {
   const shown = showAll ? active : active.slice(0, 1);
 
   return (
+    // 2026-12-05 PC 는 화면 가운데 아래에서 올라온다 — 오른쪽 아래는 윈도우(크롬) 알림 자리라 겹쳤다
     <div data-notice-cards aria-live="polite"
-      className="fixed z-[80] right-3 left-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:left-auto md:right-4 md:bottom-4 md:w-[320px] flex flex-col gap-2 pointer-events-none print:hidden">
+      className="fixed z-[80] right-3 left-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:right-auto md:left-1/2 md:-translate-x-1/2 md:bottom-5 md:w-[360px] flex flex-col gap-2 pointer-events-none print:hidden">
       <div className={`flex flex-col gap-2 ${showAll ? 'max-h-[70vh] overflow-y-auto' : ''}`}>
         {shown.map((n) => (
-          <div key={n.tag} data-notice-card className="pointer-events-auto bg-[#1A1A1A] text-white rounded-[4px] px-3.5 pt-3.5 pb-3">
+          <div key={n.tag} data-notice-card className="animate-fadeIn pointer-events-auto bg-[#1A1A1A] text-white rounded-[4px] px-3.5 pt-3.5 pb-3">
             <div className="flex items-center gap-2 mb-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/icon-192.png" alt="" className="w-[18px] h-[18px] invert" />

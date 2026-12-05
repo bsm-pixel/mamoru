@@ -818,6 +818,12 @@ async function pcChecks(browser) {
       await page.waitForSelector('[data-notice-card]', { timeout: 4000 });
       if ((await count()) !== 1) bad.push(`같은 알림 두 번인데 카드 ${await count()}장`);
       const t = await page.evaluate(() => document.querySelector('[data-notice-card]')?.textContent || '');
+      { // 2026-12-05 PC 는 화면 가운데 아래 — 오른쪽 아래(윈도우 알림 자리)와 겹치지 않게
+        await sleep(400);
+        const pos = await page.evaluate(() => { const r = document.querySelector('[data-notice-card]').getBoundingClientRect(); return { mid: (r.left + r.right) / 2, vw: window.innerWidth, gapBottom: window.innerHeight - r.bottom, right: r.right }; });
+        if (Math.abs(pos.mid - pos.vw / 2) > 4) bad.push(`카드가 가운데가 아님(중심 ${Math.round(pos.mid)} / 화면 ${pos.vw})`);
+        if (pos.gapBottom < 0 || pos.gapBottom > 120) bad.push(`카드가 아래쪽이 아님(아래 여백 ${Math.round(pos.gapBottom)})`);
+      }
       if (!t.includes('복원수리') || !t.includes('점검 매장방문 수리 접수')) bad.push(`카드 글이 다름: ${t.slice(0, 60)}`);
       await send({ tag: 'check-notice-2', title: '점검 상담 접수', body: '', url: '/consultations' });
       await sleep(300);
