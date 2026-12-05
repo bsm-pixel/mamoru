@@ -5,6 +5,16 @@ import { useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { addNotice, removeNotice, removeByUrl, snoozeNotice, wakeAll, noticeKind, noticeAgo, type Notice, type NoticeInput } from '@/lib/notification/notice-cards';
 
+/** 같은 꼬리표의 윈도우(크롬) 알림이 떠 있으면 거둔다 — 서비스 워커를 거치지 않고 등록에서 바로 닫는다 */
+function closeOsNotice(tag: string) {
+  try {
+    navigator.serviceWorker?.getRegistration()
+      .then((reg) => reg?.getNotifications({ tag }))
+      .then((ns) => ns?.forEach((n) => n.close()))
+      .catch(() => { /* 없어도 됨 */ });
+  } catch { /* 없어도 됨 */ }
+}
+
 const stamp = () => Date.now(); // 누른 시각(그릴 때가 아니라 눌렀을 때만 부른다)
 
 /**
@@ -53,9 +63,19 @@ export function NoticeCards() {
     else nav.clearAppBadge?.().catch(() => {});
   }, [list.length]);
 
-  // 같은 건의 윈도우 알림이 떠 있으면 같이 거둔다
-  const dismissOs = (tag: string) => { try { navigator.serviceWorker?.controller?.postMessage({ type: 'DISMISS', tag }); } catch { /* 없어도 됨 */ } };
-  const close = (n: Notice) => { closedRef.current.set(n.tag, stamp()); dismissOs(n.tag); setList((l) => removeNotice(l, n.tag)); };
+  // 2026-12-05 TMS 를 보고 있는 동안에는 카드만 — 안 보는 사이 떴던 같은 건의 윈도우 알림은 TMS 로 돌아오는 순간 거둔다
+  //   (전엔 돌아오면 카드와 윈도우 알림이 같은 내용으로 나란히 떠 있었다)
+  useEffect(() => {
+    if (list.length === 0) return;
+    const sweep = () => { if (document.visibilityState === 'visible') list.forEach((n) => closeOsNotice(n.tag)); };
+    sweep();
+    document.addEventListener('visibilitychange', sweep);
+    window.addEventListener('focus', sweep);
+    return () => { document.removeEventListener('visibilitychange', sweep); window.removeEventListener('focus', sweep); };
+  }, [list]);
+
+  // 카드를 열거나 닫으면 같은 건의 윈도우 알림도 같이 거둔다
+  const close = (n: Notice) => { closedRef.current.set(n.tag, stamp()); closeOsNotice(n.tag); setList((l) => removeNotice(l, n.tag)); };
   const openIt = (n: Notice) => { close(n); router.push(n.url); };
 
   const active = list.filter((n) => !n.snoozed);

@@ -813,10 +813,17 @@ async function pcChecks(browser) {
     const send = (d) => page.evaluate((x) => window.dispatchEvent(new CustomEvent('mamoru:notice', { detail: x })), d);
     const count = () => page.evaluate(() => document.querySelectorAll('[data-notice-card]').length);
     try {
+      // 2026-12-05 윈도우 알림 거두기 확인용 — 떠 있는 윈도우 알림을 흉내 낸다(닫힌 꼬리표를 window.__closed 에 모음)
+      await page.evaluate(() => {
+        window.__closed = [];
+        navigator.serviceWorker.getRegistration = async () => ({ getNotifications: async ({ tag }) => [{ close() { window.__closed.push(tag); } }] });
+      });
       const one = { tag: 'check-notice-1', title: '점검 매장방문 수리 접수', body: '점검손님 매장방문 수리 접수', url: '/repairs' };
       await send(one); await send(one);
       await page.waitForSelector('[data-notice-card]', { timeout: 4000 });
       if ((await count()) !== 1) bad.push(`같은 알림 두 번인데 카드 ${await count()}장`);
+      await sleep(300);
+      if (!(await page.evaluate(() => window.__closed.includes('check-notice-1')))) bad.push('보고 있는 화면에 카드가 떴는데 같은 건의 윈도우 알림을 안 거둠');
       const t = await page.evaluate(() => document.querySelector('[data-notice-card]')?.textContent || '');
       { // 2026-12-05 PC 는 화면 가운데 아래 — 오른쪽 아래(윈도우 알림 자리)와 겹치지 않게
         await sleep(400);
