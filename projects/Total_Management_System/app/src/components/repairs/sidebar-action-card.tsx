@@ -450,33 +450,32 @@ export function SidebarActionCard({ repair: r, inspections = [] }: SidebarAction
             {/* ① 지금 상태 */}
             {renderNote()}
 
-            {/* ①-b 수리내역서 상태 한 줄 — 출고 단계인데 미작성이면 경고(출고 알림톡 [수리내역 조회]가 빈 화면) */}
-            {(
-              <div className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs ${inspectionMissingAtShip ? 'border-amber-300 bg-amber-50' : 'border-neutral-200'}`}>
-                <ClipboardList size={13} className="text-neutral-400 shrink-0" />
-                <span className="flex-1 min-w-0 text-neutral-600">
-                  수리내역서{' '}
-                  {inspCount > 0 ? (
-                    // 접수 수량과 다르면 n/총 형태로 주의 표시 (좁은 패널에서 줄바꿈 방지)
-                    <b className={totalQty > 0 && inspCount !== totalQty ? 'text-amber-700' : 'text-neutral-900'}>
-                      {totalQty > 0 && inspCount !== totalQty ? `${inspCount}/${totalQty}` : inspCount}자루
-                    </b>
-                  ) : inspectionMissingAtShip ? (
-                    <span className="text-amber-700 font-medium">미작성 · 출고 알림톡의 수리내역 링크가 비어 보입니다</span>
-                  ) : (
-                    <span className="text-neutral-400">미작성</span>
+            {/* ①-b 수리내역서 — 2026-12-05 글자 링크(12px)를 버튼으로. 휴대폰에서 가장 자주 누르는데 누를 자리가 글자 두 개 크기였다.
+                검은 주 버튼(②)과 겨루지 않게 흰 바탕 테두리 버튼. 출고 단계인데 미작성이면 노란 테두리 + 경고(출고 알림톡 [수리내역 조회]가 빈 화면) */}
+            <div data-inspection-row>
+              <div className="flex gap-1.5">
+                <button type="button" data-inspection-open onClick={() => setShowInspection(true)}
+                  className={`flex-1 min-w-0 h-11 lg:h-9 rounded-lg border text-sm lg:text-xs font-semibold text-neutral-900 flex items-center justify-center gap-1.5 ${inspectionMissingAtShip ? 'border-amber-400 bg-amber-50 hover:bg-amber-100' : 'border-neutral-300 bg-white hover:bg-neutral-50 active:bg-neutral-100'}`}>
+                  <ClipboardList size={15} className="shrink-0" />
+                  <span className="truncate">{inspCount > 0 ? '수리내역서 수정' : '수리내역서 작성'}</span>
+                  {inspCount > 0 && (
+                    // 접수 수량과 다르면 n/총 형태로 주의 표시
+                    <span className={`shrink-0 font-bold ${totalQty > 0 && inspCount !== totalQty ? 'text-amber-700' : 'text-neutral-500'}`}>
+                      · {totalQty > 0 && inspCount !== totalQty ? `${inspCount}/${totalQty}` : inspCount}자루
+                    </span>
                   )}
-                </span>
-                <button type="button" onClick={() => setShowInspection(true)} className="font-semibold text-neutral-900 hover:underline shrink-0">
-                  {inspCount > 0 ? '수정' : '작성'}
                 </button>
                 {inspCount > 0 && (
-                  <a href={reportUrl(r.as_id)} target="_blank" rel="noopener noreferrer" className="font-semibold text-neutral-500 hover:text-neutral-900 hover:underline shrink-0">
+                  <a href={reportUrl(r.as_id)} target="_blank" rel="noopener noreferrer" data-inspection-customer
+                    className="shrink-0 h-11 lg:h-9 px-3 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-600 flex items-center justify-center hover:bg-neutral-50 hover:text-neutral-900">
                     고객화면
                   </a>
                 )}
               </div>
-            )}
+              {inspectionMissingAtShip && (
+                <p className="mt-1 text-[11px] text-amber-700 font-medium">미작성 · 출고 알림톡의 수리내역 링크가 비어 보입니다</p>
+              )}
+            </div>
 
             {/* ② 주 액션 — 딱 하나 */}
             {canFieldInbound ? (

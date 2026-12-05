@@ -483,6 +483,24 @@ async function pcChecks(browser) {
     if (!shown.length) fail('숫자 칸 쉼표 표시', `${numPage}: 표시가 뜨지 않음`); else if (after.length) fail('숫자 칸 쉼표 표시', '칸을 떠나도 남아 있음'); else ok('숫자 칸(금액 아님) — 큰 수를 치면 칸 위에 쉼표 표시, 떠나면 사라짐');
   }
 
+  // 수리내역서 버튼 (2026-12-05) — 글자 링크가 아니라 버튼, 누르면 작성 창이 열림
+  await open(page, '/repairs?id=r-check-2');
+  {
+    const bad = [];
+    try {
+      await page.waitForSelector('[data-inspection-open]', { timeout: 8000 });
+      const b = await page.$eval('[data-inspection-open]', (e) => { const r = e.getBoundingClientRect(); return { h: r.height, w: r.width, t: (e.textContent || '').trim() }; });
+      if (!/^수리내역서 (작성|수정)/.test(b.t)) bad.push(`버튼 글이 「${b.t}」`);
+      if (b.h < 36) bad.push(`PC 버튼 높이 ${b.h}px (36 이상이어야 함)`);
+      if (b.w < 150) bad.push(`PC 버튼 폭 ${Math.round(b.w)}px (글자 링크처럼 좁음)`);
+      await page.click('[data-inspection-open]');
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('h2,h3')).some((h) => (h.textContent || '').trim() === '수리내역서'), { timeout: 8000 });
+      await page.keyboard.press('Escape');
+      await sleep(400);
+    } catch { bad.push('[수리내역서 작성] 버튼이 없거나 눌러도 작성 창이 안 뜸'); }
+    if (bad.length) fail('복원수리 — 수리내역서 버튼', bad.join(' / ')); else ok('복원수리 — 수리내역서가 버튼으로 보이고 누르면 작성 창이 열림');
+  }
+
   // 복원수리 콘텐츠 후보 (2026-11-26 작업실 19번) — 상세 카드 · 작업 후 촬영 확인 줄 · 머리줄 목록
   await open(page, '/repairs?id=r-check-2');
   try { await page.waitForFunction(() => /후보로 표시/.test(document.body.textContent || ''), { timeout: 8000 }); } catch { /* 아래 실패 */ }
@@ -1248,6 +1266,20 @@ async function mobileChecks(browser) {
       if (await page.evaluate(() => document.querySelectorAll('[data-notice-card]').length)) bad.push('✕ 로 안 닫힘');
     } catch (e) { bad.push(`카드가 안 뜸: ${String(e).slice(0, 80)}`); }
     if (bad.length) fail('휴대폰 — 알림 카드', bad.join(' / ')); else ok('휴대폰 — 알림 카드: 화면 폭 안 · 아래 메뉴 안 가림 · ✕ 로 닫힘');
+  }
+
+  // 휴대폰 수리내역서 버튼 (2026-12-05) — 손가락으로 누를 크기(44px) · 화면 폭 안
+  await open(page, '/repairs/r-check-2');
+  {
+    const bad = [];
+    try {
+      await page.waitForSelector('[data-inspection-open]', { timeout: 8000 });
+      const b = await page.$eval('[data-inspection-open]', (e) => { const r = e.getBoundingClientRect(); return { h: r.height, w: r.width, l: r.left, r: r.right, vw: window.innerWidth }; });
+      if (b.h < 44) bad.push(`버튼 높이 ${b.h}px (44 이상이어야 함)`);
+      if (b.w < 200) bad.push(`버튼 폭 ${Math.round(b.w)}px (좁음)`);
+      if (b.l < 0 || b.r > b.vw) bad.push('버튼이 화면 밖으로 나감');
+    } catch { bad.push('수리내역서 버튼이 안 보임'); }
+    if (bad.length) fail('휴대폰 — 수리내역서 버튼', bad.join(' / ')); else ok('휴대폰 — 수리내역서 버튼: 높이 44px 이상 · 화면 폭 안');
   }
 
   // 휴대폰 계약서 작성 — 넘침 없음 · 입력 칸 글자 16px(아이폰 확대 방지) · 서명판이 화면 전체 (2026-11-23 t-261123-sign-ux)
