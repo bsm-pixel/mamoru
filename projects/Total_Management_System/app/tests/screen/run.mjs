@@ -49,6 +49,8 @@ const FIXTURES = {
     ],
     repairs: [
       { id: 'r-check-1', as_id: 'AS-CHECK-0001', customer_id: 'c-check-1', name: '점검고객가', phone: '01000000001', status: 'delivered', proceed_type: '직접발송', total_amount: 70000, qty_mamoru: 1, qty_other: 0, created_at: '2026-11-06T00:00:00Z', updated_at: '2026-11-06T00:00:00Z' },
+      // 전체 출고 준비표 점검용 (2026-12-05) — 작업중 · 직접방문 건도 「수리할 것」 묶음에 나온다
+      { id: 'r-check-3', as_id: 'AS-CHECK-0003', customer_id: null, name: '점검방문', phone: '01000000302', status: 'repairing', proceed_type: '직접방문', invoice_number: null, shipped_at: null, total_amount: 30000, qty_mamoru: 1, qty_other: 0, received_at: '2026-11-20T00:00:00Z', created_at: '2026-11-20T00:00:00Z', updated_at: '2026-11-20T00:00:00Z' },
       { id: 'r-check-2', as_id: 'AS-CHECK-0002', sale_id: 's-check-1', customer_id: null, name: '점검판매', phone: '01000000301', status: 'ready_to_ship', proceed_type: '출장수거', invoice_number: null, shipped_at: null, total_amount: 20000, qty_mamoru: 2, qty_other: 0, content_candidate: true, content_symptom: '날 끝 이빨 빠짐', content_before_shot: true, content_after_shot: false, content_consent: null, received_at: '2026-11-21T00:00:00Z', created_at: '2026-11-21T00:00:00Z', updated_at: '2026-11-21T00:00:00Z' },
     ],
     // 출장 주소 점검용 (2026-11-22) — 점검고객가(저장 주소 '점검시 점검로 1')가 다른 주소로 출장 요청
@@ -677,6 +679,23 @@ async function pcChecks(browser) {
   const hasDlTab = await page.evaluate(() => Array.from(document.querySelectorAll('.fixed button')).some((b) => /거래처 납품/.test(b.textContent || '')));
   if (!hasDlTab) dup.push('「거래처 납품」 탭이 없음');
   if (dup.length) fail('전체 출고 준비표 — 머리줄 한 곳', dup.join(' / ')); else ok('전체 출고 준비표 — 버튼은 머리줄 하나, 다른 화면(고객)에서도 열림');
+  // 2026-12-05 복원수리 탭 — 작업중(직접방문 포함)이 「수리할 것」으로 위에, 작업완료가 「출고 준비」로 아래에
+  {
+    await page.evaluate(() => { Array.from(document.querySelectorAll('.fixed button')).find((b) => /^복원수리/.test((b.textContent || '').trim()))?.click(); });
+    await sleep(300);
+    const g = await page.evaluate(() => ({
+      heads: Array.from(document.querySelectorAll('[data-prep-group]')).map((e) => e.getAttribute('data-prep-group')),
+      work: Array.from(document.querySelectorAll('[data-prep-row="수리할 것"]')).map((e) => e.textContent || ''),
+      ship: Array.from(document.querySelectorAll('[data-prep-row="출고 준비"]')).map((e) => e.textContent || ''),
+    }));
+    const bad = [];
+    if (g.heads.join('|') !== '수리할 것|출고 준비') bad.push(`묶음 제목 순서: ${g.heads.join('|') || '없음'}`);
+    const w = g.work.find((t) => /점검방문/.test(t));
+    if (!w) bad.push('작업중 건(점검방문)이 「수리할 것」에 없음');
+    else { if (!/방문/.test(w.replace('점검방문', ''))) bad.push('직접방문 건에 「방문」 표시가 없음'); if (!/접수 \d+일째/.test(w)) bad.push(`접수 며칠째 표시가 없음: ${w}`); }
+    if (!g.ship.some((t) => /점검판매/.test(t))) bad.push('작업완료 건(점검판매)이 「출고 준비」에 없음');
+    if (bad.length) fail('전체 출고 준비표 — 복원수리 작업중 건', bad.join(' / ')); else ok('전체 출고 준비표 — 복원수리: 작업중(방문 포함)은 「수리할 것」, 작업완료는 「출고 준비」');
+  }
   await page.keyboard.press('Escape');
 
   // 주문 목록 — 메모를 줄에서 바로 고친다 · Shift 로 범위 선택 (2026-11-21)

@@ -647,3 +647,5 @@ cancelled → (terminal)
 |------|------|
 | `projects/as/page_form.html` | 통합 접수 폼 |
 | `projects/as/page_as_report.html` | 수리내역 조회 |
+
+- **전체 출고 준비표 — 복원수리는 작업중도 같이(2026-12-05):** 복원수리 탭 = 상태 `repairing`(작업중) + `ready_to_ship`(작업완료). 위 묶음 「수리할 것」(작업중, 접수 며칠째 표시) / 아래 묶음 「출고 준비」(작업완료), 묶음 안은 접수 오래된 순. 직접방문 건은 송장 대신 「방문」 표시. 입금 전(`cost_notified`)은 넣지 않는다. 읽기 전용(자료 변화 없음) — `components/shared/unified-prep-modal.tsx`.

@@ -10,7 +10,7 @@ import { inspectionNote } from '@/lib/repair/wound-catalog';
 import { SkeletonRows } from '@/components/ui/skeleton';
 
 /**
- * 통합 준비표 — 복원수리(작업완료)·주문(배송대기)·판매(미출고)를 탭으로 모아 체크 → 한 번에 인쇄.
+ * 통합 준비표 — 복원수리(작업중+작업완료)·주문(배송대기)·판매(미출고)를 탭으로 모아 체크 → 한 번에 인쇄.
  * 진입: 세 목록의 '통합 준비표' 버튼 → initialTab 포커스 + 현재 선택분 preselect. (2026-09-07)
  * 체크는 인쇄 대상 선택일 뿐 데이터 무변경(읽기전용).
  */
@@ -18,7 +18,11 @@ import { SkeletonRows } from '@/components/ui/skeleton';
 /* 2026-11-23 거래처도 같이: 'delivery' = 거래처 납품(deliveries). 판매 탭의 거래처(딜러·아카데미) 판매는 후불이라
    결제 전이어도 출고 준비 대상으로 보인다(판매 관리 「처리 필요」와 같은 기준). */
 type Domain = 'repair' | 'order' | 'sale' | 'delivery';
-interface Row { id: string; label: string; name: string; sub?: string; hasInvoice: boolean }
+/* 2026-12-05 복원수리는 작업중인 건도 같이 — 「수리할 것」(작업중) 위, 「출고 준비」(작업완료) 아래 두 묶음.
+   전엔 작업완료만 보여서 정작 서둘러 수리할 건이 이 표에 없었다. 입금 전(비용 안내)은 넣지 않는다. */
+interface Row { id: string; label: string; name: string; sub?: string; hasInvoice: boolean; group?: string; visit?: boolean }
+const GROUP_WORK = '수리할 것';
+const GROUP_SHIP = '출고 준비';
 const DOMAINS: Domain[] = ['repair', 'order', 'sale', 'delivery'];
 const emptySets = (): Record<Domain, Set<string>> => ({ repair: new Set(), order: new Set(), sale: new Set(), delivery: new Set() });
 interface Props {
@@ -49,8 +53,8 @@ export function UnifiedPrepModal({ initialTab = 'repair', preselect, onClose }: 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const db = createClient() as any;
       const [repRes, ordRes, saleRes, dlRes] = await Promise.all([
-        db.from('repairs').select('id, as_id, name, qty_mamoru, qty_other, invoice_number')
-          .eq('status', 'ready_to_ship').order('received_at', { ascending: true }).limit(100),
+        db.from('repairs').select('id, as_id, name, qty_mamoru, qty_other, invoice_number, status, proceed_type, received_at')
+          .in('status', ['repairing', 'ready_to_ship']).order('received_at', { ascending: true }).limit(100),
         db.from('orders').select('id, imweb_order_no, recipient_name, orderer_name, invoice_number')
           .eq('status', 'ready_to_ship').order('ordered_at', { ascending: true }).limit(100),
         db.from('offline_sales').select('id, sale_number, customer_name, customer_type, invoice_number')
@@ -62,11 +66,22 @@ export function UnifiedPrepModal({ initialTab = 'repair', preselect, onClose }: 
           .in('status', ['draft', 'confirmed']).is('cancelled_at', null)
           .order('delivery_date', { ascending: true }).limit(100),
       ]);
-      const repair: Row[] = (repRes.data || []).map((r: Record<string, unknown>) => ({
-        id: r.id as string, label: (r.as_id as string) || '', name: (r.name as string) || '이름없음',
-        sub: `마모루 ${r.qty_mamoru || 0}자루${(r.qty_other as number) > 0 ? ` · 타사 ${r.qty_other}자루` : ''}`,
-        hasInvoice: !!r.invoice_number,
-      }));
+      const nowMs = Date.now();
+      const repairAll: Row[] = (repRes.data || []).map((r: Record<string, unknown>) => {
+        const working = r.status !== 'ready_to_ship';
+        const t = r.received_at ? new Date(r.received_at as string).getTime() : NaN;
+        const days = Number.isFinite(t) ? Math.max(0, Math.floor((nowMs - t) / 86_400_000)) : null;
+        const qty = `마모루 ${r.qty_mamoru || 0}자루${(r.qty_other as number) > 0 ? ` · 타사 ${r.qty_other}자루` : ''}`;
+        return {
+          id: r.id as string, label: (r.as_id as string) || '', name: (r.name as string) || '이름없음',
+          sub: working && days !== null ? `${qty} · 접수 ${days === 0 ? '오늘' : `${days}일째`}` : qty,
+          hasInvoice: !!r.invoice_number,
+          group: working ? GROUP_WORK : GROUP_SHIP,
+          visit: r.proceed_type === '직접방문',
+        };
+      });
+      // 수리할 것(작업중)을 위로 — 묶음 안에서는 접수 오래된 순 그대로
+      const repair: Row[] = [...repairAll.filter((r) => r.group === GROUP_WORK), ...repairAll.filter((r) => r.group === GROUP_SHIP)];
       const order: Row[] = (ordRes.data || []).map((o: Record<string, unknown>) => ({
         id: o.id as string, label: (o.imweb_order_no as string) || '', name: (o.recipient_name as string) || (o.orderer_name as string) || '',
         hasInvoice: !!o.invoice_number,
@@ -314,10 +329,18 @@ export function UnifiedPrepModal({ initialTab = 'repair', preselect, onClose }: 
                 {activeChecked.size === active.length ? '전체 해제' : '전체 선택'}
               </button>
               <div className="space-y-1">
-                {active.map((r) => {
+                {active.map((r, i) => {
                   const on = activeChecked.has(r.id);
+                  const head = r.group && r.group !== active[i - 1]?.group ? r.group : null;
                   return (
-                    <label key={r.id} className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border cursor-pointer transition ${on ? 'border-stone-900 bg-stone-50' : 'border-neutral-200 hover:bg-neutral-50'}`}>
+                    <div key={r.id} className="space-y-1">
+                    {head && (
+                      <div data-prep-group={head} className={`flex items-baseline gap-1.5 px-1 pb-0.5 ${i > 0 ? 'pt-3' : 'pt-0.5'}`}>
+                        <span className="text-xs font-bold text-neutral-800">{head}</span>
+                        <span className="text-[11px] text-neutral-400">{active.filter((x) => x.group === head).length}건{head === GROUP_WORK ? ' · 작업중' : ' · 작업완료'}</span>
+                      </div>
+                    )}
+                    <label data-prep-row={r.group || ''} className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg border cursor-pointer transition ${on ? 'border-stone-900 bg-stone-50' : 'border-neutral-200 hover:bg-neutral-50'}`}>
                       <input type="checkbox" checked={on} onChange={() => toggle(tab, r.id)} className="w-4 h-4 accent-stone-900" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -326,10 +349,16 @@ export function UnifiedPrepModal({ initialTab = 'repair', preselect, onClose }: 
                         </div>
                         {r.sub && <div className="text-[11px] text-neutral-500">{r.sub}</div>}
                       </div>
+                      {/* 직접방문은 택배가 아니라 송장이 없다 — 「송장전」 대신 「방문」 */}
+                      {r.visit && !r.hasInvoice ? (
+                        <span data-prep-visit className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600">방문</span>
+                      ) : (
                       <span className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded ${r.hasInvoice ? 'bg-emerald-50 text-emerald-700' : 'bg-neutral-100 text-neutral-400'}`}>
                         {r.hasInvoice ? '📦 송장' : '송장전'}
                       </span>
+                      )}
                     </label>
+                    </div>
                   );
                 })}
               </div>
